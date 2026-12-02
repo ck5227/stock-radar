@@ -284,6 +284,8 @@ def get_fundamentals(sym):
             "book_per_share": ratio(conv(equity), shares),
             "fcf_latest": conv(last(cf, "Free Cash Flow") or info.get("freeCashflow")),   # 以年報自由現金流為準；簡介裡的 freeCashflow 是定義不同、波動很大的 levered FCF
             "net_income": [conv(x) for x in net_income] if net_income is not None and fx else [],
+            "revenue_hist": [float(x) for x in _row(inc, "Total Revenue", "Operating Revenue")]
+            if _row(inc, "Total Revenue", "Operating Revenue") is not None else [],
             "fcf": [conv(x) for x in fcf] if fcf is not None and fx else [],
             "q_eps_growth": q_eps_growth,
             "q_rev_growth": q_rev_growth,
@@ -406,7 +408,7 @@ def is_financial(fund):
 
 
 def intrinsic_value(fund):
-    """自由現金流折現 (DCF)：前 5 年用歷史獲利成長率（上限 20%），後 5 年減半，折現率 10%，永續成長 3%。"""
+    """自由現金流折現 (DCF)：前 5 年用歷史獲利與營收成長率較低者（上限 20%），後 5 年減半，折現率 10%，永續成長 3%。"""
     if is_financial(fund):
         return None, None, "金融股不適用自由現金流折現"
     if fund.get("financial_currency") and fund.get("currency") and fund["financial_currency"] != fund["currency"]:
@@ -418,9 +420,10 @@ def intrinsic_value(fund):
         base = sum(fcf[-3:]) / len(fcf[-3:]) if fcf else None
     if not shares or not base or base <= 0:
         return None, None, "自由現金流為負或資料不足"
-    g = _cagr(fund.get("net_income", []))
-    if g is None:
-        g = _cagr(fcf)
+    # 獲利成長率容易被某一年的一次性損益扭曲（例如基期年認列減損），長期而言獲利不可能一直跑贏營收，
+    # 所以取「獲利成長率」與「營收成長率」較低者，較保守
+    rates = [x for x in (_cagr(fund.get("net_income", [])), _cagr(fund.get("revenue_hist", []))) if x is not None]
+    g = min(rates) if rates else _cagr(fcf)
     g = min(max(g if g is not None else 0.05, 0.0), 0.20)
     r, tg = 0.10, 0.03
     pv, cash = 0.0, base
