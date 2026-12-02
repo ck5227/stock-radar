@@ -2,8 +2,10 @@
 
 資料來源：Yahoo Finance (yfinance)。股價約有 15~20 分鐘延遲。
 """
+import json
 import math
 import os
+import urllib.request
 import re
 import tempfile
 import threading
@@ -102,6 +104,35 @@ def _row(df, *names):
             s = df.loc[n].dropna()
             return s.sort_index() if not s.empty else None   # 舊 -> 新
     return None
+
+
+TWSE_RATIOS = "https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL"
+TPEX_RATIOS = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis"
+
+
+def tw_official():
+    """證交所、櫃買中心每日公布的本益比與股價淨值比（官方數字，雲端主機也抓得到）。"""
+    def fetch():
+        out = {}
+        for url, code, pe, pb in ((TWSE_RATIOS, "Code", "PEratio", "PBratio"),
+                                  (TPEX_RATIOS, "SecuritiesCompanyCode", "PriceEarningRatio", "PriceBookRatio")):
+            try:
+                with urllib.request.urlopen(url, timeout=30) as r:
+                    rows = json.loads(r.read().decode("utf-8"))
+            except Exception:
+                continue
+            for row in rows:
+                def val(k):
+                    try:
+                        v = float(str(row.get(k, "")).replace(",", ""))
+                    except ValueError:
+                        return None
+                    return v if v > 0 else None   # 0 或空白代表虧損或無資料
+                out[str(row.get(code, "")).strip()] = {"pe": val(pe), "pb": val(pb)}
+        if not out:
+            raise ValueError("抓不到證交所資料")   # 不快取，下次重試
+        return out
+    return _cached(("tw_official",), 6 * 3600, fetch)
 
 
 def statement_currency(sym):
@@ -236,11 +267,14 @@ def get_fundamentals(sym):
             "financial_currency": price_ccy if fx else fin_ccy,   # 已換算成股價幣別；換算失敗則保留原幣別讓估值略過
             "reported_currency": fin_ccy,
             "fx_note": fx_note,
-            "roe": info.get("returnOnEquity") if info.get("returnOnEquity") is not None else ratio(ni_last, equity),
-            "debt_to_equity": (info["debtToEquity"] / 100) if info.get("debtToEquity") is not None else ratio(debt, equity),
-            "gross_margin": info.get("grossMargins") if info.get("grossMargins") is not None else ratio(gross, revenue),
-            "net_margin": info.get("profitMargins") if info.get("profitMargins") is not None else ratio(ni_last, revenue),
-            "pe": info.get("trailingPE"),
+            # 比率以財報近四季計算為主（較接近證交所公布值，且雲端抓不到公司簡介時結果一致），簡介只當備援
+            "roe": ratio(ni_last, equity) if ratio(ni_last, equity) is not None else info.get("returnOnEquity"),
+            "debt_to_equity": ratio(debt, equity) if ratio(debt, equity) is not None
+            else (info["debtToEquity"] / 100 if info.get("debtToEquity") is not None else None),
+            "gross_margin": ratio(gross, revenue) if ratio(gross, revenue) is not None else info.get("grossMargins"),
+            "net_margin": ratio(ni_last, revenue) if ratio(ni_last, revenue) is not None else info.get("profitMargins"),
+            "pe": None,                          # 在 analyze() 依股價計算
+            "pe_info": info.get("trailingPE"),
             "forward_pe": info.get("forwardPE"),
             "pb": info.get("priceToBook"),
             "eps_ttm": eps_ttm if fx == 1.0 else None,   # 幣別不同時改用市值／淨利算本益比
@@ -494,12 +528,27 @@ def analyze(sym):
         mkt = None
     meta = h.attrs.get("meta", {})
     fund = {**fund}   # 不改到快取
+    official = None
+    if sym.endswith((".TW", ".TWO")) and meta.get("instrumentType") not in ("ETF", "MUTUALFUND"):
+        try:
+            official = tw_official().get(sym.split(".")[0])
+        except Exception:
+            official = None
+    if official:
+        fund["pe"], fund["pb"] = official["pe"], official["pb"]
+        if official["pe"] and official["pb"]:
+            fund["roe"] = official["pb"] / official["pe"]   # ROE = 每股盈餘 / 每股淨值 = 股價淨值比 / 本益比
+        fund["official"] = True
     fund["name"] = fund.get("name") or meta.get("longName") or meta.get("shortName") or sym
     fund["currency"] = fund.get("currency") or meta.get("currency")
-    if fund.get("pe") is None and (fund.get("eps_ttm") or 0) > 0:
+    if official:
+        pass   # 官方沒有本益比代表虧損，不用財報補算
+    elif fund.get("pe") is None and (fund.get("eps_ttm") or 0) > 0:
         fund["pe"] = price / fund["eps_ttm"]
     elif fund.get("pe") is None and (fund.get("ni_ttm") or 0) > 0 and fund.get("shares"):
         fund["pe"] = price * fund["shares"] / fund["ni_ttm"]
+    if fund.get("pe") is None and not official:
+        fund["pe"] = fund.get("pe_info")
     if not fund.get("reported_currency") and fund.get("pe") is not None and fund["pe"] < 3:
         fund["pe"] = fund["pb"] = None
         fund["financial_currency"] = "?"   # 讓估值略過
