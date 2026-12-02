@@ -411,9 +411,15 @@ def buffett(fund, price):
     iv, g, iv_note = intrinsic_value(fund)
     mos = (iv - price) / iv if iv else None
 
-    stable = None
+    stable, stable_note = None, None
     if len(ni) >= 3:
-        stable = all(x > 0 for x in ni) and ni[-1] > ni[0]
+        if fin:
+            # 會計規定要把持股的未實現損益算進淨利（例如波克夏 2022 年帳面虧損），允許一年虧損
+            profitable = sum(x > 0 for x in ni)
+            stable = profitable >= len(ni) - 1 and ni[-1] > 0 and sum(ni) > 0
+            stable_note = f"{len(ni)} 年中 {profitable} 年獲利（含投資帳面損益）"
+        else:
+            stable = all(x > 0 for x in ni) and ni[-1] > ni[0]
 
     criteria = [
         crit("股東權益報酬率 ROE ≥ 15%", None if roe is None else roe >= 0.15, pct(roe)),
@@ -425,7 +431,7 @@ def buffett(fund, price):
         crit("近年自由現金流皆為正", None if (not fcf or fin) else all(x > 0 for x in fcf),
              "金融股不適用" if fin else (f"{len(fcf)} 年" if fcf else None)),
         crit("獲利穩定成長（各年皆賺錢且成長）", stable,
-             None if _cagr(ni) is None else f"年複合 {_cagr(ni) * 100:.1f}%"),
+             stable_note or (None if _cagr(ni) is None else f"年複合 {_cagr(ni) * 100:.1f}%")),
     ]
     if fin:
         pb = fund.get("pb")
@@ -498,6 +504,8 @@ def analyze(sym):
         fund["pe"] = fund["pb"] = None
         fund["financial_currency"] = "?"   # 讓估值略過
         fund["fx_note"] = "財報幣別無法確認，略過估值"
+    if fund.get("pb") is not None and fund["pb"] < 0.1:
+        fund["pb"] = None   # 不合理，改用財報淨值重算
     if fund.get("pb") is None and (fund.get("book_per_share") or 0) > 0:
         fund["pb"] = price / fund["book_per_share"]
     tech = minervini(h, bench, fund)
@@ -648,8 +656,8 @@ def hold_advice(h, t, b, mkt=None):
             and v.iloc[-5:].mean() < avg_vol50 and price > (t["ma50"] or 0)):
         add.append("回測 21 日均線且量縮，趨勢仍在")
     # 基本面
-    if q < 0.5:
-        sell.append("基本面轉弱，不符合優質企業標準")
+    if _weak_quality(b):
+        sell.append(f"基本面偏弱（{_quality_text(b)}），不符合優質企業標準")
     if iv and price > iv * 2:
         trim.append(f"股價超過內在價值 {iv:.2f} 的 2 倍")
     if good and mos is not None and mos >= 0.25:
@@ -712,7 +720,7 @@ def buy_advice_long(price, t, b, mkt=None):
 
 
 def hold_advice_long(h, t, b, mkt=None):
-    """長線持股：一般回檔都續抱，只有跌破 200 日線、基本面轉弱或嚴重高估才動作。"""
+    """長線持股：一般回檔都續抱，只有跌破 200 日線或基本面不符合標準時才動作。"""
     c, v = h["Close"], h["Volume"]
     price = c.iloc[-1]
     q = b["quality"] if b["quality"] is not None else 0.5
@@ -720,9 +728,9 @@ def hold_advice_long(h, t, b, mkt=None):
     iv, mos = b["intrinsic_value"], b["margin_of_safety"]
     reasons, action = [], "續抱"
 
-    if q < 0.5:
+    if _weak_quality(b):
         action = "賣出"
-        reasons.append("基本面轉弱，不符合長期持有標準")
+        reasons.append(f"基本面偏弱（{_quality_text(b)}），不符合長期持有標準")
     if t["ma200"] and price < t["ma200"]:
         if good and action != "賣出":
             action = "減碼"
@@ -755,6 +763,16 @@ def hold_advice_long(h, t, b, mkt=None):
 # ---------------------------------------------------------------- 超長線建議（5 年以上）
 # 持有期長到足以跨越多次大跌，所以不看均線與大盤，只問兩件事：公司能不能撐過 5 年以上、買價合不合理。
 
+def _weak_quality(b):
+    """品質 < 50 分且至少有 3 項品質條件可判斷，才當成基本面賣出理由（資料太少不據以賣出）。"""
+    known = [c for c in b["criteria"][:-1] if c["pass"] is not None]
+    return b["quality"] is not None and b["quality"] < 0.5 and len(known) >= 3
+
+
+def _quality_text(b):
+    return f"品質 {round((b['quality'] or 0) * 100)} 分"
+
+
 def _lasting(b):
     """公司體質：獲利穩定成長且品質 ≥ 70%。回傳 (品質, 是否合格, 獲利是否穩定)。"""
     q = b["quality"] if b["quality"] is not None else 0
@@ -785,10 +803,10 @@ def hold_advice_ultra(price, b):
     """超長線持股：股價下跌不是賣出理由，只有公司本身變差才動作。"""
     q, lasting, stable = _lasting(b)
     mos = b["margin_of_safety"]
-    if q < 0.5:
-        return {"action": "賣出", "reasons": ["公司體質已明顯轉弱，長期持有的理由消失"]}
+    if _weak_quality(b):
+        return {"action": "賣出", "reasons": [f"公司體質不符合長期持有標準（{_quality_text(b)}），重新檢視持有理由"]}
     if stable is False and q < 0.7:
-        return {"action": "減碼", "reasons": ["獲利不穩且品質下滑，重新檢視是否值得長抱"]}
+        return {"action": "減碼", "reasons": [f"獲利不穩且{_quality_text(b)}，重新檢視是否值得長抱"]}
     if lasting and mos is not None and mos >= 0.25:
         return {"action": "加碼", "reasons": [f"長期體質佳且安全邊際 {mos * 100:.0f}%"]}
     return {"action": "續抱", "reasons": ["公司體質未變差，短期漲跌不影響超長線判斷" if lasting
