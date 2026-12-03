@@ -7,6 +7,7 @@ import math
 import os
 import urllib.request
 import re
+import ssl
 import tempfile
 import threading
 import time
@@ -112,12 +113,17 @@ TPEX_RATIOS = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysi
 
 def tw_official():
     """證交所、櫃買中心每日公布的本益比與股價淨值比（官方數字，雲端主機也抓得到）。"""
+    # 證交所部分伺服器的憑證缺少選用欄位，Python 3.13 起的嚴格檢查會間歇性拒絕連線；
+    # 只對這兩個官方網站關掉「嚴格」旗標，憑證鏈與網域名稱照常驗證
+    ctx = ssl.create_default_context()
+    ctx.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)
+
     def fetch():
         out = {}
         for url, code, pe, pb in ((TWSE_RATIOS, "Code", "PEratio", "PBratio"),
                                   (TPEX_RATIOS, "SecuritiesCompanyCode", "PriceEarningRatio", "PriceBookRatio")):
             try:
-                with urllib.request.urlopen(url, timeout=30) as r:
+                with urllib.request.urlopen(url, timeout=30, context=ctx) as r:
                     rows = json.loads(r.read().decode("utf-8"))
             except Exception:
                 continue

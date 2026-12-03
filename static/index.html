@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>選股雷達｜Minervini × Buffett 台股美股選股與買賣訊號</title>
-<meta name="description" content="免費線上選股工具：結合 Mark Minervini 趨勢樣板（SEPA）與 Warren Buffett 價值投資，自動分析台股與美股，提供短線與長線的買進、賣出、加碼建議、大盤方向、AI 泡沫警示與歷史回測。">
+<meta name="description" content="免費線上選股工具：結合 Mark Minervini 趨勢樣板（SEPA）與 Warren Buffett 價值投資，自動分析台股與美股，提供短線、長線與超長線（5 年以上）的買進、賣出、加碼建議、大盤方向、AI 泡沫警示與歷史回測。">
 <link rel="canonical" href="https://stock-radar-aaez.onrender.com/">
 <meta name="google-site-verification" content="cK62XAzllEW_pu3_8IrmW6sQ73v3XkPZ3AsDPHa651w">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="選股雷達">
 <meta property="og:title" content="選股雷達｜Minervini × Buffett 台股美股選股與買賣訊號">
-<meta property="og:description" content="免費線上選股工具：結合 Mark Minervini 趨勢樣板（SEPA）與 Warren Buffett 價值投資，自動分析台股與美股，提供短線與長線的買進、賣出、加碼建議、大盤方向、AI 泡沫警示與歷史回測。">
+<meta property="og:description" content="免費線上選股工具：結合 Mark Minervini 趨勢樣板（SEPA）與 Warren Buffett 價值投資，自動分析台股與美股，提供短線、長線與超長線（5 年以上）的買進、賣出、加碼建議、大盤方向、AI 泡沫警示與歷史回測。">
 <meta property="og:url" content="https://stock-radar-aaez.onrender.com/">
 <meta property="og:locale" content="zh_TW">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"選股雷達","url":"https://stock-radar-aaez.onrender.com/","applicationCategory":"FinanceApplication","operatingSystem":"Web","inLanguage":"zh-Hant","description":"免費線上選股工具：結合 Mark Minervini 趨勢樣板（SEPA）與 Warren Buffett 價值投資，自動分析台股與美股，提供短線與長線的買進、賣出、加碼建議、大盤方向、AI 泡沫警示與歷史回測。","offers":{"@type":"Offer","price":"0","priceCurrency":"TWD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"選股雷達","url":"https://stock-radar-aaez.onrender.com/","applicationCategory":"FinanceApplication","operatingSystem":"Web","inLanguage":"zh-Hant","description":"免費線上選股工具：結合 Mark Minervini 趨勢樣板（SEPA）與 Warren Buffett 價值投資，自動分析台股與美股，提供短線、長線與超長線（5 年以上）的買進、賣出、加碼建議、大盤方向、AI 泡沫警示與歷史回測。","offers":{"@type":"Offer","price":"0","priceCurrency":"TWD"}}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 :root{
@@ -214,9 +214,9 @@ h3{font-size:14px;margin:14px 0 6px}
       <h3>AI 泡沫警示</h3>
       <p>沒有人能預測泡沫何時破裂。這裡追蹤破裂時通常會先出現的訊號：費城半導體指數與 6 檔 AI 龍頭（NVDA、AVGO、AMD、TSM、MU、台積電）的均線位置。<b>正常</b>：都在均線之上；<b>注意</b>：費半或過半龍頭跌破 50 日線；<b>警戒</b>：費半或過半龍頭跌破 200 日線；<b>危險</b>：費半跌破 200 日線、均線下彎且離高點跌超過 25%。等級改變時會推播到手機。</p>
       <h3>短線與長線</h3>
-      <p>每檔股票同時給兩種建議。<b>短線</b>以 Minervini 的買點與停損為主，回測中持有中位數約 3–4 週、賺錢的部位約 2 個月；<b>長線</b>以 Buffett 的公司品質為主、只用 200 日線把關趨勢，持有中位數約 6 個月、賺錢的部位約 11 個月。長線不因一般回檔或估值偏高就減碼，只在跌破 200 日線或基本面轉弱時動作。</p>
+      <p>每檔股票同時給短線、長線、超長線三種建議。<b>短線</b>以 Minervini 的買點與停損為主，回測中持有中位數約 3–4 週、賺錢的部位約 2 個月；<b>長線</b>以 Buffett 的公司品質為主、只用 200 日線把關趨勢，持有中位數約 6 個月、賺錢的部位約 11 個月。長線不因一般回檔或估值偏高就減碼，只在跌破 200 日線或基本面不符合標準時動作。</p>
       <h3>超長線（5 年以上）</h3>
-      <p>持有 5 年以上時，股價大跌幾乎一定會遇到，所以<b>不看均線與大盤</b>，只看公司體質（品質 70 分以上且獲利穩定成長）與買進價格。安全邊際 25% 以上為「強力買進」；股價不高於內在價值 1.5 倍可「買進」或分批買；太貴就「觀察」。已持有時，股價下跌不是賣出理由，只有公司體質明顯轉弱才減碼或賣出。免費資料只有約 4–5 年財報，無法確認 10 年以上的紀錄，買進前請自行確認公司的長期競爭力。</p>
+      <p>持有 5 年以上時，股價大跌幾乎一定會遇到，所以<b>不看均線與大盤</b>，只看公司體質（品質 70 分以上且獲利穩定成長）與買進價格。安全邊際 25% 以上為「強力買進」；股價不高於內在價值 1.5 倍可「買進」或分批買；太貴就「觀察」。已持有時，股價下跌不是賣出理由，只有公司體質不符合長期持有標準（品質低於 50 分）才減碼或賣出。免費資料只有約 4–5 年財報，無法確認 10 年以上的紀錄，買進前請自行確認公司的長期競爭力。</p>
       <h3>選股建議（短線）</h3>
       <table>
         <tr><td><span class="badge a-強力買進">強力買進</span></td><td>趨勢正在買點，而且是優質企業（兩者都同意）</td></tr>
@@ -226,19 +226,28 @@ h3{font-size:14px;margin:14px 0 6px}
       </table>
       <h3>持股建議</h3>
       <table>
-        <tr><td><span class="badge a-賣出">賣出</span></td><td>趨勢破壞（跌破 200 日線、帶量跌破 50 日線）且公司不夠優質，或基本面已轉弱</td></tr>
+        <tr><td><span class="badge a-賣出">賣出</span></td><td>趨勢破壞（跌破 200 日線、帶量跌破 50 日線）且公司不夠優質，或基本面不符合標準（品質低於 50 分）</td></tr>
         <tr><td><span class="badge a-減碼">減碼</span></td><td>出現警訊（跌破 50 日線、從高點回落 15%、短線過熱、嚴重高估）；優質企業趨勢轉壞時也先減碼而不是全賣</td></tr>
         <tr><td><span class="badge a-續抱">續抱</span></td><td>沒有轉壞的訊號</td></tr>
         <tr><td><span class="badge a-加碼">加碼</span></td><td>帶量突破、回測 21 日均線量縮，或優質企業出現 25% 以上安全邊際</td></tr>
       </table>
-      <p class="note">資料來自 Yahoo Finance，股價約延遲 15–20 分鐘，財報每 12 小時更新。本工具依公開規則自動計算，不構成投資建議。</p>
+      <h3>資料與估值方式</h3>
+      <ul>
+        <li><b>台股</b>的本益比、股價淨值比採用證交所、櫃買中心每日公布的官方數字，ROE 由兩者推算（股價淨值比 ÷ 本益比）。</li>
+        <li><b>其他比率</b>（ROE、毛利率、淨利率、負債比）以財報近四季計算。</li>
+        <li><b>內在價值</b>以自由現金流折現估算：成長率取「獲利成長率」與「營收成長率」較低者（上限 20%），前 5 年照此成長、後 5 年減半，折現率 10%。對景氣循環股（航運、原物料）與一次性支出多的公司較不準，僅供參考。</li>
+        <li><b>金融股</b>（銀行、保險、控股公司）不用自由現金流估值，改看股價淨值比；淨利含持股的帳面損益，4 年中允許 1 年虧損。</li>
+        <li><b>ETF</b> 沒有公司財報，不做基本面評分，只依趨勢與持有期間給建議；槓桿／反向 ETF 不建議長期持有。</li>
+        <li><b>在美國掛牌的外國公司</b>（如 TSM）會依匯率與 ADR 股數換算。</li>
+      </ul>
+      <p class="note">股價資料來自 Yahoo Finance，約延遲 15–20 分鐘；財報每 12 小時更新。本工具依公開規則自動計算，不構成投資建議。</p>
     </div>
   </section>
 </main>
 
 <footer class="site-foot">
   <h2>關於選股雷達</h2>
-  <p>免費線上選股工具：結合 Mark Minervini 趨勢樣板（SEPA）與 Warren Buffett 價值投資，自動分析台股與美股，提供短線與長線的買進、賣出、加碼建議、大盤方向、AI 泡沫警示與歷史回測。台股輸入代號（例如 2330 台積電），美股輸入英文代號（例如 NVDA、AAPL）即可。資料來自 Yahoo Finance，約延遲 15–20 分鐘。本網站依公開規則自動計算，不構成投資建議。</p>
+  <p>免費線上選股工具：結合 Mark Minervini 趨勢樣板（SEPA）與 Warren Buffett 價值投資，自動分析台股與美股，提供短線、長線與超長線（5 年以上）的買進、賣出、加碼建議、大盤方向、AI 泡沫警示與歷史回測。台股輸入代號（例如 2330 台積電），美股輸入英文代號（例如 NVDA、AAPL）即可。資料來自 Yahoo Finance，約延遲 15–20 分鐘。本網站依公開規則自動計算，不構成投資建議。</p>
 </footer>
 
 <dialog id="detail">

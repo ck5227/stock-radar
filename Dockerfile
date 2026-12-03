@@ -7,7 +7,7 @@ ENV HOME=/home/user PATH=/home/user/.local/bin:$PATH PORT=7860
 WORKDIR /home/user/app
 
 COPY --chown=user requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt gunicorn
+RUN pip install --no-cache-dir -r requirements.txt gunicorn==27.0.1
 
 COPY --chown=user . .
 

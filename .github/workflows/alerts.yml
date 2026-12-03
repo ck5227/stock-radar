@@ -9,7 +9,7 @@ name: Stock alerts
 on:
   schedule:
     - cron: "*/30 1-5 * * 1-5"    # 台股盤中（台北 09:00–13:30）
-    - cron: "*/30 13-20 * * 1-5"  # 美股盤中（約台北 21:30–04:00）
+    - cron: "*/30 13-21 * * 1-5"  # 美股盤中（台北 21:30–05:00，涵蓋夏令與冬令時間）
   workflow_dispatch:              # 也可以在 Actions 頁面手動執行
 
 concurrency:
