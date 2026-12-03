@@ -24,7 +24,7 @@ COST = {"tw": 0.00585, "us": 0.001}   # 來回交易成本：台股手續費 0.1
 
 def long_history(sym):
     def fetch():
-        h = yf.Ticker(sym).history(period="15y", auto_adjust=True)
+        h = analysis.yf_retry(lambda: yf.Ticker(sym).history(period="15y", auto_adjust=True))
         if h is None or h.empty or len(h) < 300:
             raise ValueError(f"{sym} 歷史資料不足")
         h = h[["Open", "High", "Low", "Close", "Volume"]].dropna()

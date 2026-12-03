@@ -68,10 +68,21 @@ INDEX_NAMES = {"^TWII": "台股加權指數", "^GSPC": "美股 S&P 500"}
 
 # ---------------------------------------------------------------- 資料抓取
 
+def yf_retry(fn, tries=4):
+    """yfinance 的快取是單一 SQLite 檔，多執行緒同時寫入偶爾會「database is locked」；稍等重試即可。"""
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            if "locked" not in str(e).lower() or i == tries - 1:
+                raise
+            time.sleep(0.3 * (i + 1))
+
+
 def get_history(sym):
     def fetch():
         t = yf.Ticker(sym)
-        h = t.history(period="2y", auto_adjust=True)
+        h = yf_retry(lambda: t.history(period="2y", auto_adjust=True))
         if h is None or h.empty or len(h) < 30:
             raise ValueError(f"找不到 {sym} 的股價資料")
         h = h[["Open", "High", "Low", "Close", "Volume"]].dropna()
@@ -165,13 +176,13 @@ def get_fundamentals(sym):
         t = yf.Ticker(sym)
         info = {}
         try:
-            info = t.info or {}
+            info = yf_retry(lambda: t.info) or {}
         except Exception:
             pass
 
         def safe(attr):
             try:
-                return getattr(t, attr)
+                return yf_retry(lambda: getattr(t, attr))
             except Exception:
                 return None
 
