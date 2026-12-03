@@ -20,6 +20,8 @@ python app.py
 
 按上方按鈕、用 GitHub 帳號登入 Render，確認方案為 Free 後按 Deploy。免費方案閒置 15 分鐘會休眠，再次開啟約需 1 分鐘喚醒。
 
+自動部署：在 Render 服務的 Settings → Deploy Hook 複製網址，存成 GitHub repo 的 Actions secret `RENDER_DEPLOY_HOOK`，之後每次推上 main 都會自動部署（見 `.github/workflows/deploy.yml`）。
+
 ## 使用方式
 
 1. **選股**分頁：輸入代號按「加入」，或從「一次加入一組」選台股權值股／美股科技股／巴菲特持股。台股輸入數字即可（例如 `2330`，上市／上櫃自動判斷），美股輸入英文代號（例如 `AAPL`）。

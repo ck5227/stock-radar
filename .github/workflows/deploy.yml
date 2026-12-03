@@ -1,0 +1,32 @@
+# 推上 main 後自動通知 Render 部署網站。
+# Render 服務若是用公開網址建立、沒有連結 GitHub 帳號，Auto-Deploy 收不到推送通知，
+# 所以改用 Render 的 Deploy Hook：
+#   Render 服務頁 → Settings → Deploy Hook，複製網址
+#   GitHub repo → Settings → Secrets and variables → Actions → New repository secret
+#   名稱 RENDER_DEPLOY_HOOK，內容貼上該網址
+name: Deploy to Render
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: render-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "尚未設定 RENDER_DEPLOY_HOOK，略過自動部署"
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" -o /dev/null
+          echo "已通知 Render 部署 ${GITHUB_SHA::7}"
