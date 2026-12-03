@@ -3,7 +3,7 @@
 # 所以改用 Render 的 Deploy Hook：
 #   Render 服務頁 → Settings → Deploy Hook，複製網址
 #   GitHub repo → Settings → Secrets and variables → Actions → New repository secret
-#   名稱 RENDER_DEPLOY_HOOK，內容貼上該網址
+#   名稱 RENDER_DEPLOY_HOOK（或 RENDER），內容貼上該網址
 name: Deploy to Render
 
 on:
@@ -22,7 +22,7 @@ jobs:
     steps:
       - name: Trigger Render deploy
         env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK || secrets.RENDER }}
         run: |
           if [ -z "$HOOK" ]; then
             echo "尚未設定 RENDER_DEPLOY_HOOK，略過自動部署"
