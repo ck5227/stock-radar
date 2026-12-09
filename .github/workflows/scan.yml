@@ -33,10 +33,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          mkdir out && cp result.json out/ && cd out
+          mkdir out && cp result.json out/
+          # 靜態網站（stock.tox.tw）跟掃描結果放在同一個分支，GitHub Pages 從 scan-data 發佈
+          cp -r "$GITHUB_WORKSPACE/site/." out/ && echo "stock.tox.tw" > out/CNAME
+          cd out
           git init -q -b scan-data
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-          git add result.json
+          git add -A
           git commit -q -m "scan $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" scan-data

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>選股雷達・長線追蹤</title>
+<meta name="description" content="每個交易日收盤後自動掃描台股大型股與美股 S&P 500，結合 Minervini 趨勢與 Buffett 價值，追蹤長線與超長線買點。">
+<link rel="canonical" href="https://stock.tox.tw/">
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#fff; --ink:#1b1f24; --muted:#6b7380; --line:#e3e6ea;
+  --up:#d62d2d; --down:#118a4b; --accent:#2f5bd3; --accent-soft:#e8eefc;
+  --strong:#1d4ed8; --buy:#3b82f6; --watch:#6b7380; --avoid:#9a3412;
+  --pass:#118a4b; --trim:#c77700; --sell:#b42318;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#111418; --panel:#191d23; --ink:#e7eaee; --muted:#9aa3ae; --line:#2a3038;
+    --up:#ff5c5c; --down:#3fca7f; --accent:#7c9dff; --accent-soft:#232d47;
+    --strong:#4f7bff; --buy:#5b8def; --watch:#5d6570; --avoid:#c2410c;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.info{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--muted)}
+.info b{color:var(--ink)}
+.badge{display:inline-block;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.a-強力買進{background:var(--strong)}.a-買進{background:var(--buy)}.a-觀察{background:var(--watch)}.a-避開{background:var(--avoid)}
+.m-多頭,.m-正常{background:var(--pass)}.m-修正,.m-注意{background:var(--trim)}.m-空頭,.m-危險{background:var(--sell)}.m-警戒{background:#d9480f}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer}
+.bar button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.bar input{flex:1;min-width:160px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 10px;font-size:14px}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px;max-width:560px}
+.count{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.count .n{font-size:22px;font-weight:700}
+.count .l{font-size:12px;color:var(--muted)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--muted);font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}
+th.l,td.l{text-align:left}
+td.why{white-space:normal;color:var(--muted);font-size:12px;min-width:180px;text-align:left}
+.sym{font-weight:700;display:block}
+.sym a{color:inherit;text-decoration:none}.sym a:hover{text-decoration:underline}
+.nm{font-size:12px;color:var(--muted);display:block;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.pos{color:var(--up)}.neg{color:var(--down)}
+.cheap{color:var(--pass);font-weight:600}.dear{color:var(--muted)}
+.tier{font-size:11px;color:var(--muted);display:block;margin-top:2px}
+.empty{text-align:center;color:var(--muted);padding:24px}
+.note{font-size:12px;color:var(--muted);line-height:1.7}
+.err{color:var(--sell)}
+@media (max-width:640px){.hide-sm{display:none}.count{padding:8px}.count .n{font-size:18px}.count .l{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>選股雷達・長線追蹤</h1>
+  <p class="sub">Minervini 趨勢 × Buffett 價值｜每個交易日收盤後自動更新</p>
+
+  <div class="panel"><div class="info" id="info">載入中…</div></div>
+
+  <div class="bar" id="views">
+    <button data-v="long" class="on">長線（半年到一年）</button>
+    <button data-v="ultra">超長線（5 年以上）</button>
+  </div>
+  <div class="counts" id="counts"></div>
+
+  <div class="bar">
+    <button data-f="buy" class="on">只看買進</button>
+    <button data-f="all">全部</button>
+    <input id="q" type="search" placeholder="搜尋代號或公司名稱">
+  </div>
+
+  <div class="panel scroll"><table id="tbl"></table></div>
+
+  <div class="note">
+    <p><b>長線</b>（約半年到一年）同時看趨勢與公司體質；大盤轉空頭時，所有買進會降為「觀察」。<b>超長線</b>（5 年以上）不看均線與大盤，只看公司體質與買進價格：安全邊際 25% 以上為「強力買進」，股價不高於內在價值 1.5 倍可「買進」。</p>
+    <p>掃描範圍是台股約 100 檔大型股與美股 S&amp;P 500，只列出趨勢樣板 8/8 且公司品質 80 分以上的股票。<b>估值</b>是與推估內在價值的差距，正值代表比內在價值便宜。免費資料只有約 4–5 年財報，買進前請自行確認公司的長期競爭力。</p>
+    <p>本頁由程式自動產生，僅供個人追蹤參考，不構成投資建議。</p>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ORDER = {"強力買進": 0, "買進": 1, "觀察": 2, "避開": 3};
+const TIER = {A: "全部符合", B: "好公司偏貴", C: "差一項"};
+const HZ = {long: "長線", ultra: "超長線"};
+let data = null, view = "long", filter = "buy";
+try { view = localStorage.getItem("srView") || "long"; filter = localStorage.getItem("srFilter") || "buy"; } catch (e) {}
+
+const fmt = (x, d = 2) => x == null ? "–" : Number(x).toLocaleString("zh-TW", {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = (x, d = 1) => x == null ? "–" : (x > 0 ? "+" : "") + (x * 100).toFixed(d) + "%";
+const badge = a => a ? `<span class="badge a-${esc(a)}">${esc(a)}</span>` : "–";
+const yahoo = s => "https://tw.stock.yahoo.com/quote/" + encodeURIComponent(s.replace(/\.TWO?$/, ""));
+const link = s => /\.TWO?$/.test(s) ? yahoo(s) : "https://finance.yahoo.com/quote/" + encodeURIComponent(s);
+
+function render() {
+  document.querySelectorAll("#views button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
+  document.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("on", b.dataset.f === filter));
+  if (!data) return;
+  const rows = data.rows;
+  $("#counts").innerHTML = ["強力買進", "買進", "觀察", "避開"].map(a =>
+    `<div class="count"><div class="n">${rows.filter(r => r[view] === a).length}</div><div class="l">${HZ[view]}・${a}</div></div>`).join("");
+
+  const q = $("#q").value.trim().toLowerCase();
+  let list = rows.filter(r => !q || r.symbol.toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q));
+  if (filter === "buy") list = list.filter(r => r[view] === "強力買進" || r[view] === "買進");
+  list.sort((a, b) => (ORDER[a[view]] ?? 9) - (ORDER[b[view]] ?? 9) || (b.mos ?? -99) - (a.mos ?? -99) || (b.quality ?? 0) - (a.quality ?? 0));
+
+  const other = view === "long" ? "ultra" : "long";
+  $("#tbl").innerHTML = list.length ? `<thead><tr><th class="l">股票</th><th>股價</th><th class="l">${HZ[view]}</th><th class="l hide-sm">${HZ[other]}</th><th>估值</th><th class="hide-sm">內在價值</th><th class="hide-sm">本益比</th><th>體質</th><th class="l hide-sm">沒過的條件</th></tr></thead><tbody>` +
+    list.map(r => `<tr>
+      <td class="l"><span class="sym"><a href="${link(r.symbol)}" target="_blank" rel="noopener">${esc(r.symbol)}</a></span><span class="nm">${esc(r.name)}</span><span class="tier">${TIER[r.tier] || ""}</span></td>
+      <td>${fmt(r.price)}<br><span class="${r.change > 0 ? "pos" : r.change < 0 ? "neg" : ""}" style="font-size:12px">${pct(r.change, 2)}</span></td>
+      <td class="l">${badge(r[view])}</td>
+      <td class="l hide-sm">${badge(r[other])}</td>
+      <td class="${r.mos >= 0 ? "cheap" : "dear"}">${r.mos == null ? "–" : (r.mos >= 0 ? "便宜 " : "貴 ") + Math.abs(Math.round(r.mos * 100)) + "%"}</td>
+      <td class="hide-sm">${fmt(r.iv)}</td>
+      <td class="hide-sm">${fmt(r.pe, 1)}</td>
+      <td>${r.quality == null ? "–" : Math.round(r.quality * 100) + " 分"}</td>
+      <td class="why hide-sm">${r.failed.length ? r.failed.map(esc).join("、") : "全部通過"}</td></tr>`).join("") + "</tbody>"
+    : `<tbody><tr><td class="empty">${filter === "buy" ? `今天沒有${HZ[view]}買進的股票，按「全部」看觀察名單` : "沒有符合的股票"}</td></tr></tbody>`;
+}
+
+document.querySelectorAll("#views button").forEach(b => b.onclick = () => { view = b.dataset.v; try { localStorage.setItem("srView", view); } catch (e) {} render(); });
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; try { localStorage.setItem("srFilter", filter); } catch (e) {} render(); });
+$("#q").oninput = render;
+
+fetch("result.json?t=" + Date.now()).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  data = d;
+  const when = new Date(d.generated_at).toLocaleString("zh-TW", {timeZone: "Asia/Taipei", dateStyle: "medium", timeStyle: "short"});
+  const idx = ["^TWII", "^GSPC"].map(k => d.market?.[k]).filter(Boolean);
+  const ai = d.market?.ai?.level;
+  $("#info").innerHTML = `<span>更新 <b>${when}</b></span><span>掃描 ${d.with_data} 檔・趨勢 8/8 <b>${d.tt8}</b> 檔・列入 <b>${d.rows.length}</b> 檔</span>` +
+    idx.map(m => `<span>${esc(m.name)} <span class="badge m-${esc(m.status)}">${esc(m.status)}</span></span>`).join("") +
+    (ai ? `<span>AI 泡沫警示 <span class="badge m-${esc(ai)}">${esc(ai)}</span></span>` : "");
+  render();
+}).catch(e => { $("#info").innerHTML = `<span class="err">讀不到掃描結果（${esc(e.message)}），請稍後再試。</span>`; });
+render();
+</script>
+</body>
+</html>
