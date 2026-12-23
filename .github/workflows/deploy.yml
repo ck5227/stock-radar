@@ -1,4 +1,4 @@
-# 推上 main 後自動通知 Render 部署網站。
+# 推上 main 後先跑自動檢查（tests/smoke.py），通過才通知 Render 部署網站；沒過就維持舊版。
 # Render 服務若是用公開網址建立、沒有連結 GitHub 帳號，Auto-Deploy 收不到推送通知，
 # 所以改用 Render 的 Deploy Hook：
 #   Render 服務頁 → Settings → Deploy Hook，複製網址
@@ -16,7 +16,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python tests/smoke.py
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

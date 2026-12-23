@@ -79,19 +79,34 @@ def yf_retry(fn, tries=4):
             time.sleep(0.3 * (i + 1))
 
 
+def annual_dividend(div):
+    """近一年配息總額。用「最近 N 次」而不是「最近 365 天」：除息日每年差幾天，照天數算會漏掉一次。"""
+    paid = div[div > 0]
+    if paid.empty or (div.index[-1] - paid.index[-1]).days > 400:
+        return 0.0
+    gap = paid.index.to_series().diff().dt.days.median()   # 兩次配息的典型間隔 → 一年幾次
+    per_year = max(round(365 / gap), 1) if gap and gap == gap else 1
+    return float(paid.iloc[-per_year:].sum())
+
+
 def get_history(sym):
     def fetch():
         t = yf.Ticker(sym)
         h = yf_retry(lambda: t.history(period="2y", auto_adjust=True))
         if h is None or h.empty or len(h) < 30:
             raise ValueError(f"找不到 {sym} 的股價資料")
-        h = h[["Open", "High", "Low", "Close", "Volume"]].dropna()
-        h.index = h.index.tz_localize(None)
+        div = h["Dividends"] if "Dividends" in h else None
         try:
             meta = t.history_metadata or {}
         except Exception:
             meta = {}
+        h = h[["Open", "High", "Low", "Close", "Volume"]]
+        h.index = h.index.tz_localize(None)
+        h = fill_last_bar(h, meta).dropna()
+        h = fill_missing_days(sym, h)
         h.attrs["meta"] = {k: meta.get(k) for k in ("longName", "shortName", "currency", "instrumentType")}
+        if div is not None:
+            h.attrs["meta"]["div_ttm"] = annual_dividend(div)
         return h
     return _cached(("h", sym), PRICE_TTL, fetch)
 
@@ -122,20 +137,106 @@ TWSE_RATIOS = "https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL"
 TPEX_RATIOS = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis"
 
 
-def tw_official():
-    """證交所、櫃買中心每日公布的本益比與股價淨值比（官方數字，雲端主機也抓得到）。"""
+TWSE_QUOTES = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
+TPEX_QUOTES = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes"
+TWSE_INDEX = "https://openapi.twse.com.tw/v1/exchangeReport/FMTQIK"
+_names_lock = threading.Lock()
+
+
+def _official_json(url):
     # 證交所部分伺服器的憑證缺少選用欄位，Python 3.13 起的嚴格檢查會間歇性拒絕連線；
     # 只對這兩個官方網站關掉「嚴格」旗標，憑證鏈與網域名稱照常驗證
     ctx = ssl.create_default_context()
     ctx.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)
+    with urllib.request.urlopen(url, timeout=30, context=ctx) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def _roc_date(d):
+    """民國日期 1151222 → 2026-12-22。"""
+    d = str(d)
+    return pd.Timestamp(int(d[:-4]) + 1911, int(d[-4:-2]), int(d[-2:]))
+
+
+def tw_quotes():
+    """台股代號 → 中文名稱與最近一個交易日的官方收盤價（含 ETF）。抓不到就回傳空的，10 分鐘後再試，不影響分析。"""
+    def number(x):
+        try:
+            return float(str(x).replace(",", ""))
+        except ValueError:
+            return None
+
+    def fetch():
+        out = {}
+        for url, k in ((TWSE_QUOTES, ("Code", "Name", "OpeningPrice", "HighestPrice", "LowestPrice", "ClosingPrice", "TradeVolume")),
+                       (TPEX_QUOTES, ("SecuritiesCompanyCode", "CompanyName", "Open", "High", "Low", "Close", "TradingShares"))):
+            try:
+                for r in _official_json(url):
+                    out[str(r[k[0]]).strip()] = {"name": str(r[k[1]]).strip(), "date": _roc_date(r["Date"]),
+                                                 "bar": [number(r.get(f)) for f in k[2:]]}
+            except Exception:
+                continue
+        return out
+    with _names_lock:   # 避免多個執行緒同時下載同一份清單
+        hit = _cache.get(("tw_quotes",))
+        return _cached(("tw_quotes",), 3 * 3600 if hit and len(hit[1]) > 1800 else 600, fetch)
+
+
+def tw_index_closes():
+    """加權指數本月每日官方收盤。"""
+    def fetch():
+        try:
+            return {_roc_date(r["Date"]): float(r["TAIEX"].replace(",", "")) for r in _official_json(TWSE_INDEX)}
+        except Exception:
+            return {}
+    with _names_lock:
+        hit = _cache.get(("tw_index",))
+        return _cached(("tw_index",), 3 * 3600 if hit and hit[1] else 600, fetch)
+
+
+def fill_last_bar(h, meta):
+    """最後一個交易日的價格有時是空的，改用同一天的最新報價，避免顯示成前一天的數字。"""
+    price, when = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+    if price is None or when is None or not math.isnan(h["Close"].iloc[-1]):
+        return h
+    when = pd.Timestamp(when, unit="s", tz="UTC") if isinstance(when, (int, float)) else pd.Timestamp(when)
+    if when.tzinfo:
+        when = when.tz_convert(meta.get("exchangeTimezoneName") or "UTC")
+    if when.date() != h.index[-1].date():
+        return h
+    h = h.copy()
+    last = h.index[-1]
+    h.loc[last, ["Open", "High", "Low", "Close"]] = h.loc[last, ["Open", "High", "Low", "Close"]].fillna(float(price))
+    h.loc[last, "Volume"] = float(meta.get("regularMarketVolume") or 0) if math.isnan(h.loc[last, "Volume"]) else h.loc[last, "Volume"]
+    return h
+
+
+def fill_missing_days(sym, h):
+    """Yahoo 偶爾漏掉某個交易日，會把兩天的漲跌算成一天；台股用官方收盤資料補上最近缺的日子。"""
+    bars = {}
+    if sym == "^TWII":
+        bars = {d: [c, c, c, c, 0] for d, c in tw_index_closes().items()}
+    elif sym.endswith((".TW", ".TWO")):
+        q = tw_quotes().get(sym.split(".")[0])
+        if q and None not in q["bar"]:
+            bars = {q["date"]: q["bar"]}
+    have = set(h.index.normalize())
+    new = {d: b for d, b in bars.items() if d not in have and d > h.index[-15]}
+    if not new:
+        return h
+    add = pd.DataFrame.from_dict(new, orient="index", columns=list(h.columns)).astype(float)
+    return pd.concat([h.astype(float), add]).sort_index()
+
+
+def tw_official():
+    """證交所、櫃買中心每日公布的本益比與股價淨值比（官方數字，雲端主機也抓得到）。"""
 
     def fetch():
         out = {}
         for url, code, pe, pb in ((TWSE_RATIOS, "Code", "PEratio", "PBratio"),
                                   (TPEX_RATIOS, "SecuritiesCompanyCode", "PriceEarningRatio", "PriceBookRatio")):
             try:
-                with urllib.request.urlopen(url, timeout=30, context=ctx) as r:
-                    rows = json.loads(r.read().decode("utf-8"))
+                rows = _official_json(url)
             except Exception:
                 continue
             for row in rows:
@@ -582,9 +683,14 @@ def analyze(sym):
     etf = meta.get("instrumentType") in ("ETF", "MUTUALFUND")
     if etf:
         buff["verdict"] = "ETF 不適用"
+    name_zh = tw_quotes().get(sym.split(".")[0], {}).get("name") if sym.endswith((".TW", ".TWO")) else None
     result = {
         "symbol": sym,
-        "name": fund["name"],
+        "name": name_zh or fund["name"],
+        "name_en": fund["name"],
+        "is_etf": etf,
+        "dividend_yield": num(meta["div_ttm"] / price) if meta.get("div_ttm") is not None else None,
+        "drawdown": num(max(1 - price / tech["hi52"], 0)) if tech.get("hi52") else None,
         "sector": fund.get("sector"),
         "currency": fund.get("currency"),
         "price": num(price, 2),
@@ -889,7 +995,7 @@ LEVERAGED = re.compile(r"正\s*2|反\s*1|2X|3X|LEVERAGED|INVERSE|ULTRA|BEAR|DAIL
 
 
 def etf_advice(a, price, t, mkt):
-    name = a["name"] or ""
+    name = f"{a['name'] or ''} {a.get('name_en') or ''}"
     above200 = bool(t["ma200"]) and price > t["ma200"]
     near50 = bool(t["ma50"]) and abs(price / t["ma50"] - 1) <= 0.05
     bear = bool(mkt) and mkt["status"] == "空頭"

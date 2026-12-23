@@ -29,6 +29,11 @@ def symbols(env):
     return [analysis.normalize_symbol(s) for s in os.environ.get(env, "").replace("，", ",").replace(" ", ",").split(",") if s.strip()]
 
 
+def show(a):
+    code = a["symbol"].split(".")[0] if a["symbol"].endswith((".TW", ".TWO")) else a["symbol"]
+    return f"{code} {a['name']}" if code != a["symbol"] and a["name"] else code
+
+
 def push(topic, title, message, tag, priority, url):
     body = {"topic": topic, "title": title, "message": message, "tags": [tag], "priority": priority}
     if url:
@@ -55,6 +60,8 @@ def main():
     style = os.environ.get("STYLE", "both").strip().lower()
     views = [v for v in VIEWS if style in ("both", v)] or list(VIEWS)
 
+    names = {}   # 代號 → 通知上顯示的名稱
+
     def check(kind, sym, action, reasons, table, label):
         key = f"{kind}:{sym}:{label}"
         changed = actions.get(key) != action
@@ -69,18 +76,20 @@ def main():
         except Exception as e:
             print(sym, "失敗：", e)
             continue
+        names[a["symbol"]] = show(a)
         parts = []
         for v in views:
             label, hold_key, _ = VIEWS[v]
             check("H", a["symbol"], a[hold_key]["action"], a[hold_key]["reasons"], HOLD_ALERT, label)
             parts.append(f"{label}{a[hold_key]['action']}")
-        summary.append(f"{a['symbol']}（{'、'.join(parts)}）")
+        summary.append(f"{show(a)}（{'、'.join(parts)}）")
     for sym in symbols("WATCHLIST"):
         try:
             a = analysis.analyze(sym)
         except Exception as e:
             print(sym, "失敗：", e)
             continue
+        names[a["symbol"]] = show(a)
         for v in views:
             label, _, buy_key = VIEWS[v]
             check("W", a["symbol"], a[buy_key]["action"], a[buy_key]["reasons"], BUY_ALERT, label)
@@ -106,7 +115,7 @@ def main():
              "\n之後建議改變時會通知你。", "white_check_mark", 3, url)
     for sym, label, action, reasons, tag, priority in alerts:
         kind = "持股" if action in HOLD_ALERT else "買點"
-        push(topic, f"{sym} {label}建議{action}（{kind}）", "；".join(reasons), tag, priority, url)
+        push(topic, f"{names[sym]} {label}建議{action}（{kind}）", "；".join(reasons), tag, priority, url)
         print("已通知", sym, label, action)
 
     with open(STATE_FILE, "w", encoding="utf-8") as f:

@@ -6,3 +6,4 @@ __pycache__/
 .venv/
 alert_state.json
 scan_result.json
+snapshot.json

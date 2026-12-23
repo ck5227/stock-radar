@@ -33,7 +33,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          mkdir out && cp result.json out/
+          mkdir out && cp result.json snapshot.json out/
           # 靜態網站（stock.tox.tw）跟掃描結果放在同一個分支，GitHub Pages 從 scan-data 發佈
           cp -r "$GITHUB_WORKSPACE/site/." out/ && echo "stock.tox.tw" > out/CNAME
           cd out

@@ -62,6 +62,7 @@ tbody tr[data-s]:hover{background:var(--accent-soft);cursor:pointer}
 .up{color:var(--up)}.down{color:var(--down)}.muted{color:var(--muted)}
 .badge{display:inline-block;min-width:64px;text-align:center;font-weight:700;padding:4px 10px;border-radius:6px;color:#fff}
 .a-強力買進{background:var(--strong)}.a-買進{background:var(--buy)}.a-觀察{background:var(--watch)}.a-避開{background:var(--avoid)}
+.s-很強,.s-偏強{background:var(--add)}.s-中性,.s-正常{background:var(--hold)}.s-偏弱,.s-轉弱{background:var(--trim)}.s-明顯轉弱{background:var(--avoid)}
 .a-賣出{background:var(--sell)}.a-減碼{background:var(--trim)}.a-續抱{background:var(--hold)}.a-加碼{background:var(--add)}
 .why{font-size:13px;text-align:left;white-space:normal;min-width:260px;color:var(--muted)}
 .why b{color:var(--ink);font-weight:500}
@@ -81,6 +82,8 @@ button:disabled{opacity:.6;cursor:wait}
   #scanTable td,#holdTable td{border:0;padding:2px 4px}
   .c-chg,.c-x2{display:none}
   .m-chg{display:block;font-size:11px}
+  nav{padding:0 4px;overflow-x:auto}
+  nav button{padding:10px 9px;font-size:14px;white-space:nowrap}
   .c-rm{order:1}
   td.why{order:2;grid-column:1/-1;min-width:0;font-size:12px}
   .badge{min-width:0;padding:3px 8px;font-size:13px}
@@ -100,6 +103,8 @@ button:disabled{opacity:.6;cursor:wait}
 .warn{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--trim);padding:10px 14px;border-radius:6px;font-size:13px;margin:0 0 16px;color:var(--muted)}
 .viewbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:13px}
 .viewbar button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.viewnote{font-size:12px;margin:0 0 10px}.viewnote:empty{display:none}
+.stale{opacity:.75}
 .dual{display:flex;align-items:center;gap:6px;margin:2px 0;white-space:nowrap}
 .dual .lbl{font-size:11px;color:var(--muted)}
 .badge.sm{min-width:58px;padding:2px 6px;font-size:12px}
@@ -115,7 +120,7 @@ dialog{border:0;border-radius:12px;padding:0;width:min(960px,96vw);max-height:92
 dialog::backdrop{background:rgba(0,0,0,.45)}
 .dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
 .dbody{padding:16px 20px;overflow:auto;max-height:calc(92vh - 90px)}
-.verdict{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.verdict{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px}
 .verdict>div{background:var(--bg);border-radius:10px;padding:12px 14px}
 .verdict h4{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:500}
 .verdict ul{margin:8px 0 0;padding-left:18px}
@@ -153,7 +158,9 @@ h3{font-size:14px;margin:14px 0 6px}
 <div class="market" id="market"></div>
 <main>
   <section id="tab-scan">
-    <div class="viewbar"><span class="muted">卡片統計與排序依：</span><button data-view="short">短線（約 1 個月）</button><button data-view="long">長線（約半年到一年）</button><button data-view="ultra">超長線（5 年以上）</button></div>
+    <div class="viewbar"><span class="muted">你打算持有多久？</span><button data-view="ultra">5 年以上</button><button data-view="long">半年到一年</button><button data-view="short">約 1 個月</button>
+      <label class="muted"><input type="checkbox" data-allviews> 同時顯示其他期間</label></div>
+    <p class="viewnote muted" data-viewnote></p>
     <div class="cards" id="scanCards"></div>
     <div class="panel">
       <div class="toolbar">
@@ -175,13 +182,16 @@ h3{font-size:14px;margin:14px 0 6px}
   </section>
 
   <section id="tab-hold" hidden>
-    <div class="viewbar"><span class="muted">卡片統計與排序依：</span><button data-view="short">短線（約 1 個月）</button><button data-view="long">長線（約半年到一年）</button><button data-view="ultra">超長線（5 年以上）</button></div>
+    <div class="viewbar"><span class="muted">你打算持有多久？</span><button data-view="ultra">5 年以上</button><button data-view="long">半年到一年</button><button data-view="short">約 1 個月</button>
+      <label class="muted"><input type="checkbox" data-allviews> 同時顯示其他期間</label></div>
+    <p class="viewnote muted" data-viewnote></p>
     <div class="cards" id="holdCards"></div>
     <div class="panel">
       <div class="toolbar">
         <input id="addHold" placeholder="輸入你持有的股票代號" style="width:240px">
         <button class="primary" id="addHoldBtn">加入持股</button>
-        <span class="muted" style="font-size:12px">只要輸入代號，會自動判斷該賣出、減碼、續抱或加碼</span>
+        <button id="copyHold" title="例如貼到手機推播的設定">複製代號清單</button>
+        <span class="muted" style="font-size:12px">清單只存在這個瀏覽器裡，不會上傳或公開</span>
         <div id="holdMsg" class="msg"></div>
       </div>
       <div class="scroll"><table id="holdTable"></table></div>
@@ -213,18 +223,18 @@ h3{font-size:14px;margin:14px 0 6px}
       <p>約四分之三的股票跟著大盤走。頁面上方顯示台股加權指數與美股 S&amp;P 500 的狀態：<b>多頭</b>（在 50 與 200 日線之上）照常判斷；<b>修正</b>（跌破 50 日線或 200 日線走平）時「強力買進」降為「買進」；<b>空頭</b>（跌破 200 日線）時所有買進降為「觀察」、持股不加碼。</p>
       <h3>AI 泡沫警示</h3>
       <p>沒有人能預測泡沫何時破裂。這裡追蹤破裂時通常會先出現的訊號：費城半導體指數與 6 檔 AI 龍頭（NVDA、AVGO、AMD、TSM、MU、台積電）的均線位置。<b>正常</b>：都在均線之上；<b>注意</b>：費半或過半龍頭跌破 50 日線；<b>警戒</b>：費半或過半龍頭跌破 200 日線；<b>危險</b>：費半跌破 200 日線、均線下彎且離高點跌超過 25%。等級改變時會推播到手機。</p>
-      <h3>短線與長線</h3>
-      <p>每檔股票同時給短線、長線、超長線三種建議。<b>短線</b>以 Minervini 的買點與停損為主，回測中持有中位數約 3–4 週、賺錢的部位約 2 個月；<b>長線</b>以 Buffett 的公司品質為主、只用 200 日線把關趨勢，持有中位數約 6 個月、賺錢的部位約 11 個月。長線不因一般回檔或估值偏高就減碼，只在跌破 200 日線或基本面不符合標準時動作。</p>
+      <h3>持有期間</h3>
+      <p>頁面預設顯示「5 年以上」的建議，可以切換成半年到一年或約 1 個月。<b>約 1 個月的欄位只描述目前強弱</b>（很強、偏強、中性、偏弱；已持有則是偏強、正常、轉弱、明顯轉弱），不寫成買賣建議，因為歷史實測沒有預測力。下方的規則說明仍用原本的名稱：<b>短線</b>以 Minervini 的買點與停損為主，回測中持有中位數約 3–4 週、賺錢的部位約 2 個月；<b>長線</b>以 Buffett 的公司品質為主、只用 200 日線把關趨勢，持有中位數約 6 個月、賺錢的部位約 11 個月。長線不因一般回檔或估值偏高就減碼，只在跌破 200 日線或基本面不符合標準時動作。</p>
       <h3>超長線（5 年以上）</h3>
       <p>持有 5 年以上時，股價大跌幾乎一定會遇到，所以<b>不看均線與大盤</b>，只看公司體質（品質 70 分以上且獲利穩定成長）與買進價格。安全邊際 25% 以上為「強力買進」；股價不高於內在價值 1.5 倍可「買進」或分批買；太貴就「觀察」。已持有時，股價下跌不是賣出理由，只有公司體質不符合長期持有標準（品質低於 50 分）才減碼或賣出。免費資料只有約 4–5 年財報，無法確認 10 年以上的紀錄，買進前請自行確認公司的長期競爭力。</p>
-      <h3>選股建議（短線）</h3>
+      <h3>選股建議（約 1 個月的判斷規則）</h3>
       <table>
         <tr><td><span class="badge a-強力買進">強力買進</span></td><td>趨勢正在買點，而且是優質企業（兩者都同意）</td></tr>
         <tr><td><span class="badge a-買進">買進</span></td><td>趨勢在買點且基本面不差；或是好公司價格便宜且沒有在跌</td></tr>
         <tr><td><span class="badge a-觀察">觀察</span></td><td>其中一面不錯，另一面還沒到位，先放觀察</td></tr>
         <tr><td><span class="badge a-避開">避開</span></td><td>正在下跌趨勢，或趨勢與基本面都弱</td></tr>
       </table>
-      <h3>持股建議</h3>
+      <h3>持股建議（約 1 個月的判斷規則）</h3>
       <table>
         <tr><td><span class="badge a-賣出">賣出</span></td><td>趨勢破壞（跌破 200 日線、帶量跌破 50 日線）且公司不夠優質，或基本面不符合標準（品質低於 50 分）</td></tr>
         <tr><td><span class="badge a-減碼">減碼</span></td><td>出現警訊（跌破 50 日線、從高點回落 15%、短線過熱、嚴重高估）；優質企業趨勢轉壞時也先減碼而不是全賣</td></tr>
@@ -247,7 +257,7 @@ h3{font-size:14px;margin:14px 0 6px}
         <li><b>其他比率</b>（ROE、毛利率、淨利率、負債比）以財報近四季計算。</li>
         <li><b>內在價值</b>以自由現金流折現估算：成長率取「獲利成長率」與「營收成長率」較低者（上限 20%），前 5 年照此成長、後 5 年減半，折現率 10%。對景氣循環股（航運、原物料）與一次性支出多的公司較不準，僅供參考。</li>
         <li><b>金融股</b>（銀行、保險、控股公司）不用自由現金流估值，改看股價淨值比；淨利含持股的帳面損益，4 年中允許 1 年虧損。</li>
-        <li><b>ETF</b> 沒有公司財報，不做基本面評分，只依趨勢與持有期間給建議；槓桿／反向 ETF 不建議長期持有。</li>
+        <li><b>ETF</b> 沒有公司財報，不做基本面評分，只依趨勢與持有期間給建議，並顯示近一年實際配息的殖利率與距 52 週高點的跌幅；槓桿／反向 ETF 不建議長期持有。</li>
         <li><b>在美國掛牌的外國公司</b>（如 TSM）會依匯率與 ADR 股數換算。</li>
       </ul>
       <p class="note">股價資料來自 Yahoo Finance，約延遲 15–20 分鐘；財報每 12 小時更新。本工具依公開規則自動計算，不構成投資建議。</p>
@@ -273,18 +283,26 @@ const PRESETS = {
   brk: ["AAPL","AXP","BAC","KO","CVX","OXY","KHC","MCO","CB","V","MA","AMZN"],
 };
 const BUY = ["強力買進","買進","觀察","避開"], HOLD = ["賣出","減碼","續抱","加碼"];
-let state = {scan: [], holdings: [], data: null, filter: "", view: (() => { try { return localStorage.getItem("stockRadarView") || "long"; } catch { return "long"; } })()}, nextAt = 0, chart = null;
+function stored(k, d) { try { return localStorage.getItem(k) || d; } catch { return d; } }
+let state = {scan: [], holdings: [], data: null, filter: "", view: stored("stockRadarView2", "ultra"), all: stored("stockRadarAll", "") === "1"}, nextAt = 0, chart = null;
 
 const pct = (x, d=1) => x == null ? "–" : (x*100).toFixed(d) + "%";
 const fmt = (x, d=2) => x == null ? "–" : Number(x).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
 const cls = x => x == null ? "" : x > 0 ? "up" : x < 0 ? "down" : "";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const api = (u, body) => fetch(u, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {}).then(r => r.json());
-const norm = s => /^\d+$/.test(s) ? s + ".TW" : s.toUpperCase();
+const norm = s => { s = s.toUpperCase(); return /^\d{4,6}[A-Z]?$/.test(s) ? s + ".TW" : s; };
 const badge = (a, size = "") => `<span class="badge ${size} a-${a}">${a}</span>`;
+// 短線訊號經歷史實測沒有預測力（見「說明」），所以只描述目前狀態，不寫成買賣建議
+const STATUS = {buy: {"強力買進":"很強","買進":"偏強","觀察":"中性","避開":"偏弱"}, hold: {"賣出":"明顯轉弱","減碼":"轉弱","續抱":"正常","加碼":"偏強"}};
+const vbadge = (kind, view, a, size = "") => view === "short" ? `<span class="badge ${size} s-${STATUS[kind][a]}">${STATUS[kind][a]}</span>` : badge(a, size);
+const vtext = (kind, view, a) => view === "short" ? STATUS[kind][a] : a;
 const stockCell = r => `<td class="l"><span class="sym">${esc(r.symbol)}</span><span class="nm">${esc(r.name)}</span></td>`;
 const priceCells = r => `<td class="c-px">${fmt(r.price)}<span class="m-chg ${cls(r.change)}">${pct(r.change, 2)}</span></td><td class="c-chg ${cls(r.change)}">${pct(r.change, 2)}</td>`;
 const valuation = b => b.margin_of_safety == null ? "–" : b.margin_of_safety >= 0 ? "便宜 " + pct(b.margin_of_safety, 0) : b.margin_of_safety >= -1 ? "偏貴 " + pct(-b.margin_of_safety, 0) : `貴 ${(1 - b.margin_of_safety).toFixed(1)} 倍`;
+
+const dd = r => r.drawdown == null ? "–" : r.drawdown < 0.005 ? "新高" : "−" + pct(r.drawdown, 0);
+const yld = r => r.dividend_yield == null ? "–" : r.dividend_yield > 0 ? "殖利率 " + pct(r.dividend_yield) : "不配息";
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
@@ -295,22 +313,36 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
 // 短線（Minervini 時機為主，約 1 個月）與長線（Buffett 品質為主＋200 日線，約半年到一年）分開建議
 const buyOf = (r, v = state.view) => ({short: r.advice, long: r.advice_long, ultra: r.advice_ultra})[v];
 const holdOf = (r, v = state.view) => ({short: r.hold, long: r.hold_long, ultra: r.hold_ultra})[v];
-const HORIZONS = ["短線", "長線", "超長線"];
-const dual = (...xs) => xs.map((x, i) => x ? `<div class="dual"><span class="lbl">${HORIZONS[i]}</span>${badge(x.action, "sm")}</div>` : "").join("");
-const dualWhy = (...xs) => xs.map((x, i) => `<div class="ln"><b>${HORIZONS[i]}</b> ${x.reasons.map(esc).join("；")}</div>`).join("");
+const VIEWS = ["ultra", "long", "short"], HORIZON = {ultra: "5 年以上", long: "半年到一年", short: "約 1 個月"};
+const VIEW_NOTE = {short: "約 1 個月的欄位只描述股價目前強弱，不是買賣建議：歷史實測顯示，這些訊號出現後的漲跌和任何一天差不多。", long: "", ultra: ""};
+const shown = () => [state.view, ...(state.all ? VIEWS.filter(v => v !== state.view) : [])];
+// get(v) 取得該期間的建議；沒有資料的期間略過
+const dual = (kind, get) => shown().map(v => [v, get(v)]).filter(([, x]) => x).map(([v, x]) => state.all
+  ? `<div class="dual"><span class="lbl">${HORIZON[v]}</span>${vbadge(kind, v, x.action, "sm")}</div>` : vbadge(kind, v, x.action)).join("");
+const dualWhy = get => shown().map(v => `<div class="ln">${state.all ? `<b>${HORIZON[v]}</b> ` : ""}${get(v).reasons.map(esc).join("；")}</div>`).join("");
 function setView(v) {
   state.view = v;
-  try { localStorage.setItem("stockRadarView", v); } catch {}
+  try { localStorage.setItem("stockRadarView2", v); } catch {}
   state.filter = "";
-  renderScan(); renderHold();
+  renderAll();
 }
+function renderAll() { renderScan(); renderHold(); if (mkt) renderMarketScan(); }
+document.querySelectorAll("[data-allviews]").forEach(c => c.onchange = () => {
+  state.all = c.checked;
+  try { localStorage.setItem("stockRadarAll", c.checked ? "1" : ""); } catch {}
+  renderAll();
+});
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
-function paintView() { document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === state.view)); }
+function paintView() {
+  document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === state.view));
+  document.querySelectorAll("[data-allviews]").forEach(c => c.checked = state.all);
+  document.querySelectorAll("[data-viewnote]").forEach(p => p.textContent = state.all ? VIEW_NOTE.short : VIEW_NOTE[state.view]);
+}
 
 function renderScan() {
   paintView();
   const ok = state.scan.filter(r => !r.error);
-  $("#scanCards").innerHTML = BUY.map(a => `<div class="card ${state.filter===a?"on":""}" data-f="${a}"><div class="n">${ok.filter(r => buyOf(r).action === a).length}</div>${badge(a)}</div>`).join("");
+  $("#scanCards").innerHTML = BUY.map(a => `<div class="card ${state.filter===a?"on":""}" data-f="${a}"><div class="n">${ok.filter(r => buyOf(r).action === a).length}</div>${vbadge("buy", state.view, a)}</div>`).join("");
   document.querySelectorAll("#scanCards .card").forEach(c => c.onclick = () => { state.filter = state.filter === c.dataset.f ? "" : c.dataset.f; renderScan(); });
 
   const q = $("#search").value.trim().toLowerCase();
@@ -319,15 +351,15 @@ function renderScan() {
     .filter(r => !q || r.symbol.toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q))
     .sort((a, b) => (a.error ? 9 : BUY.indexOf(buyOf(a).action)) - (b.error ? 9 : BUY.indexOf(buyOf(b).action))
       || (b.minervini?.tt_pass ?? 0) - (a.minervini?.tt_pass ?? 0));
-  $("#scanTable").innerHTML = `<thead><tr><th class="l">股票</th><th>股價</th><th>漲跌</th><th class="l">建議</th><th class="l">理由</th><th>趨勢</th><th>體質</th><th>估值</th><th></th></tr></thead><tbody>` +
+  $("#scanTable").innerHTML = `<thead><tr><th class="l">股票</th><th>股價</th><th>漲跌</th><th class="l">建議</th><th class="l">理由</th><th>距高點</th><th>體質</th><th>估值／殖利率</th><th></th></tr></thead><tbody>` +
     (rows.length ? rows.map(r => r.error
       ? `<tr><td class="l sym">${esc(r.symbol)}</td><td colspan="7" class="l err">${esc(r.error)}</td><td class="c-rm"><button class="x" data-rm="${esc(r.symbol)}" title="移除">✕</button></td></tr>`
       : `<tr data-s="${esc(r.symbol)}">${stockCell(r)}${priceCells(r)}
-        <td class="l c-act">${dual(r.advice, r.advice_long, r.advice_ultra)}</td>
-        <td class="why">${dualWhy(r.advice, r.advice_long, r.advice_ultra)}</td>
-        <td class="c-x2">${r.minervini.tt_pass}/8</td>
-        <td class="c-x2">${r.buffett.quality == null ? "–" : Math.round(r.buffett.quality * 100) + " 分"}</td>
-        <td class="c-x2 ${cls(r.buffett.margin_of_safety)}">${valuation(r.buffett)}</td>
+        <td class="l c-act">${dual("buy", v => buyOf(r, v))}</td>
+        <td class="why">${dualWhy(v => buyOf(r, v))}</td>
+        <td class="c-x2">${dd(r)}</td>
+        <td class="c-x2">${r.is_etf ? "ETF" : r.buffett.quality == null ? "–" : Math.round(r.buffett.quality * 100) + " 分"}</td>
+        <td class="c-x2 ${r.is_etf ? "" : cls(r.buffett.margin_of_safety)}">${r.is_etf ? yld(r) : valuation(r.buffett)}</td>
         <td class="c-rm"><button class="x" data-rm="${esc(r.symbol)}" title="移除">✕</button></td></tr>`).join("")
       : `<tr><td colspan="9" class="empty">沒有符合的股票</td></tr>`) + "</tbody>";
   bindRows("#scanTable", "watchlist");
@@ -338,15 +370,15 @@ $("#search").oninput = renderScan;
 function renderHold() {
   paintView();
   const ok = state.holdings.filter(r => !r.error);
-  $("#holdCards").innerHTML = HOLD.map(a => `<div class="card" style="cursor:default"><div class="n">${ok.filter(r => holdOf(r).action === a).length}</div>${badge(a)}</div>`).join("");
+  $("#holdCards").innerHTML = HOLD.map(a => `<div class="card" style="cursor:default"><div class="n">${ok.filter(r => holdOf(r).action === a).length}</div>${vbadge("hold", state.view, a)}</div>`).join("");
   const rows = [...state.holdings].sort((a, b) => (a.error ? 9 : HOLD.indexOf(holdOf(a).action)) - (b.error ? 9 : HOLD.indexOf(holdOf(b).action)));
   $("#holdTable").innerHTML = !rows.length
     ? `<tbody><tr><td class="empty">還沒有持股。在上方輸入你持有的股票代號，例如 2330。</td></tr></tbody>`
-    : `<thead><tr><th class="l">股票</th><th>股價</th><th>漲跌</th><th class="l">建議</th><th class="l">理由</th><th></th></tr></thead><tbody>` +
+    : `<thead><tr><th class="l">股票</th><th>股價</th><th>漲跌</th><th class="l">建議</th><th class="l">理由</th><th>距高點</th><th>殖利率</th><th></th></tr></thead><tbody>` +
       rows.map(r => r.error
-        ? `<tr><td class="l sym">${esc(r.symbol)}</td><td colspan="4" class="l err">${esc(r.error)}</td><td class="c-rm"><button class="x" data-rm="${esc(r.symbol)}">✕</button></td></tr>`
-        : `<tr data-s="${esc(r.symbol)}">${stockCell(r)}${priceCells(r)}<td class="l c-act">${dual(r.hold, r.hold_long, r.hold_ultra)}</td>
-          <td class="why">${dualWhy(r.hold, r.hold_long, r.hold_ultra)}</td><td class="c-rm"><button class="x" data-rm="${esc(r.symbol)}" title="移除">✕</button></td></tr>`).join("") + "</tbody>";
+        ? `<tr><td class="l sym">${esc(r.symbol)}</td><td colspan="6" class="l err">${esc(r.error)}</td><td class="c-rm"><button class="x" data-rm="${esc(r.symbol)}">✕</button></td></tr>`
+        : `<tr data-s="${esc(r.symbol)}">${stockCell(r)}${priceCells(r)}<td class="l c-act">${dual("hold", v => holdOf(r, v))}</td>
+          <td class="why">${dualWhy(v => holdOf(r, v))}</td><td class="c-x2">${dd(r)}</td><td class="c-x2">${r.dividend_yield ? pct(r.dividend_yield) : "–"}</td><td class="c-rm"><button class="x" data-rm="${esc(r.symbol)}" title="移除">✕</button></td></tr>`).join("") + "</tbody>";
   bindRows("#holdTable", "holdings");
 }
 
@@ -379,13 +411,14 @@ async function addSymbols(kind, raw, msg, btn) {
   btn.disabled = true;
   msg.textContent = `正在查詢 ${fresh.join("、")}…`;
   const results = await Promise.all(fresh.map(s => api("/api/stock/" + encodeURIComponent(s))));
-  const good = results.filter(r => !r.error), bad = fresh.filter((_, i) => results[i].error);
+  const bad = fresh.filter((_, i) => results[i].error);
+  const good = results.filter((r, i) => !r.error && (!inList(r.symbol) ? true : (dup.push(r.symbol), false)));
   if (good.length) { state.data[kind] = [...state.data[kind], ...good.map(r => r.symbol)]; persist(); }
   const rows = kind === "watchlist" ? state.scan : state.holdings;
   good.forEach(r => { delete r.chart; rows.push(r); });
   kind === "watchlist" ? renderScan() : (renderHold(), notifyChanges());
   msg.textContent = [
-    good.length && "已加入 " + good.map(r => `${r.symbol}（短線${kind === "watchlist" ? r.advice.action : r.hold.action}／長線${kind === "watchlist" ? r.advice_long.action : r.hold_long.action}／超長線${kind === "watchlist" ? r.advice_ultra.action : r.hold_ultra.action}）`).join("、"),
+    good.length && "已加入 " + good.map(r => { const k = kind === "watchlist" ? "buy" : "hold"; return `${r.symbol} ${r.name}（${HORIZON[state.view]}：${vtext(k, state.view, (k === "buy" ? buyOf : holdOf)(r).action)}）`; }).join("、"),
     bad.length && `找不到 ${bad.join("、")}，請確認代號`,
     dup.length && `${dup.join("、")} 已經在清單裡`,
   ].filter(Boolean).join("；");
@@ -411,6 +444,12 @@ function addFrom(kind, input, msg, btn) {
 }
 $("#addWatchBtn").onclick = () => addFrom("watchlist", $("#addWatch"), $("#watchMsg"), $("#addWatchBtn"));
 $("#addHoldBtn").onclick = () => addFrom("holdings", $("#addHold"), $("#holdMsg"), $("#addHoldBtn"));
+$("#copyHold").onclick = async () => {
+  const text = state.data.holdings.map(s => s.replace(/\.TWO?$/, "")).join(",");
+  if (!text) { $("#holdMsg").textContent = "還沒有持股可以複製"; return; }
+  try { await navigator.clipboard.writeText(text); $("#holdMsg").textContent = `已複製：${text}`; }
+  catch { $("#holdMsg").textContent = `請手動複製：${text}`; }
+};
 $("#addWatch").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) $("#addWatchBtn").click(); };
 $("#addHold").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) $("#addHoldBtn").click(); };
 $("#preset").onchange = e => {
@@ -429,18 +468,20 @@ async function openDetail(sym) {
   $("#dTitle").innerHTML = `<div style="font-size:18px"><b>${esc(r.symbol)}</b> ${esc(r.name)}</div>
     <div><b style="font-size:20px">${fmt(r.price)}</b> <span class="${cls(r.change)}">${pct(r.change,2)}</span> <span class="muted">${esc(r.currency||"")} · ${r.date}</span></div>`;
   $("#dBody").innerHTML = `
-    <div class="verdict">
-      ${[["還沒買・短線（約 1 個月）", r.advice], ["還沒買・長線（約半年到一年）", r.advice_long], ["還沒買・超長線（5 年以上）", r.advice_ultra],
-         ["已持有・短線", r.hold], ["已持有・長線", r.hold_long], ["已持有・超長線", r.hold_ultra]].map(([t, x]) =>
-        `<div><h4>${t}</h4>${badge(x.action)}<ul>${x.reasons.map(y => `<li>${esc(y)}</li>`).join("")}</ul></div>`).join("")}
-    </div>
+    ${(() => {
+      const box = v => [["buy", "還沒買", buyOf(r, v)], ["hold", "已持有", holdOf(r, v)]].map(([k, t, x]) =>
+        `<div><h4>${t}・${HORIZON[v]}</h4>${vbadge(k, v, x.action)}<ul>${x.reasons.map(y => `<li>${esc(y)}</li>`).join("")}</ul></div>`).join("");
+      return `<div class="verdict">${box(state.view)}</div>
+        <details style="margin:0 0 12px"><summary>看其他持有期間</summary><p class="viewnote muted">${VIEW_NOTE.short}</p>${VIEWS.filter(v => v !== state.view).map(v => `<div class="verdict">${box(v)}</div>`).join("")}</details>`;
+    })()}
+    <p class="muted" style="font-size:13px;margin:0 0 8px">距 52 週高點 ${dd(r)}・近一年殖利率 ${r.dividend_yield ? pct(r.dividend_yield, 2) : "–"}</p>
     <div style="height:280px"><canvas id="cv"></canvas></div>
     <details><summary>查看詳細條件</summary>
       <div class="grid2">
         <div><h3>趨勢面（Minervini）${m.tt_pass}/8 · ${esc(m.stage)}</h3>${checklist(m.criteria)}${checklist(m.sepa)}
           <p class="muted" style="font-size:12px">樞紐點 ${fmt(m.pivot)}（距離 ${pct(m.dist_pivot)}）· 今日量為均量 ${fmt(m.vol_ratio,1)} 倍</p></div>
-        <div><h3>基本面（Buffett）${b.score}/${b.max} · ${esc(b.verdict)}</h3>${checklist(b.criteria)}
-          <p class="muted" style="font-size:12px">內在價值 ${fmt(b.intrinsic_value)} · 估值 ${valuation(b)}${b.iv_note ? " · " + esc(b.iv_note) : ""}</p></div>
+        <div><h3>基本面（Buffett）${r.is_etf ? "・ETF 不適用" : `${b.score}/${b.max} · ${esc(b.verdict)}`}</h3>${r.is_etf ? '<p class="muted">ETF 沒有公司財報，不做基本面評分。</p>' : checklist(b.criteria)}
+          <p class="muted" style="font-size:12px" ${r.is_etf ? "hidden" : ""}>內在價值 ${fmt(b.intrinsic_value)} · 估值 ${valuation(b)}${b.iv_note ? " · " + esc(b.iv_note) : ""}</p></div>
       </div>
     </details>`;
   const c = r.chart, css = getComputedStyle(document.documentElement);
@@ -467,11 +508,11 @@ function notifyChanges() {
   try { prev = JSON.parse(localStorage.getItem("holdActions") || "{}"); } catch {}
   const now = {};
   state.holdings.filter(r => !r.error).forEach(r => {
-    [["短線", r.hold], ["長線", r.hold_long], ["超長線", r.hold_ultra]].forEach(([v, x]) => {
-      const k = `${r.symbol}:${v}`;
+    VIEWS.forEach(v => {
+      const x = holdOf(r, v), k = `${r.symbol}:${v}`;
       now[k] = x.action;
-      if (prev[k] && prev[k] !== x.action && x.action !== "續抱" && window.Notification?.permission === "granted")
-        new Notification(`${r.symbol} ${v}建議${x.action}`, {body: x.reasons.join("；")});
+      if (v === state.view && prev[k] && prev[k] !== x.action && x.action !== "續抱" && window.Notification?.permission === "granted")
+        new Notification(`${r.symbol} ${r.name}（${HORIZON[v]}）：${vtext("hold", v, x.action)}`, {body: x.reasons.join("；")});
     });
   });
   try { localStorage.setItem("holdActions", JSON.stringify(now)); } catch {}
@@ -506,7 +547,7 @@ function renderMarketScan() {
         rows.map(r => `<tr data-s="${esc(r.symbol)}">
           <td class="l"><span class="sym">${esc(r.symbol)}</span><span class="nm">${esc(r.name)}</span></td>
           <td class="c-px">${fmt(r.price)}<span class="m-chg ${cls(r.change)}">${pct(r.change, 2)}</span></td><td class="c-chg ${cls(r.change)}">${pct(r.change, 2)}</td>
-          <td class="l c-act">${dual({action: r.short}, {action: r.long}, r.ultra ? {action: r.ultra} : null)}</td>
+          <td class="l c-act">${dual("buy", v => r[v] ? {action: r[v]} : null)}</td>
           <td class="c-x2">${r.quality == null ? "–" : Math.round(r.quality * 100) + " 分"}</td>
           <td class="c-x2 ${cls(r.mos)}">${valuation({margin_of_safety: r.mos})}</td>
           <td class="c-x2">${fmt(r.pe, 1)}</td>
@@ -611,8 +652,8 @@ async function loadScan() {
 }
 async function loadHoldings() { state.holdings = await api("/api/analyze", {symbols: state.data.holdings}); renderHold(); notifyChanges(); }
 async function refreshAll() {
-  $("#refreshBtn").disabled = true; $("#updated").textContent = "更新中…";
-  try { await Promise.all([loadScan(), loadHoldings(), loadMarket().catch(() => {})]); $("#updated").textContent = "更新於 " + new Date().toLocaleTimeString(); }
+  $("#refreshBtn").disabled = true; $("#updated").textContent = state.snap ? `先顯示 ${state.snap} 的資料，正在更新…` : "更新中…";
+  try { await Promise.all([loadScan(), loadHoldings(), loadMarket().catch(() => {})]); state.snap = ""; $("#updated").textContent = "更新於 " + new Date().toLocaleTimeString(); }
   catch (e) { $("#updated").textContent = "更新失敗：" + e.message; }
   $("#refreshBtn").disabled = false;
   nextAt = Date.now() + state.data.settings.refresh_min * 60000;
@@ -630,6 +671,14 @@ $("#refreshMin").onchange = e => { state.data.settings.refresh_min = Math.min(Ma
   state.data = await loadData(); persist();
   $("#refreshMin").value = state.data.settings.refresh_min;
   if (window.Notification?.permission === "granted") $("#notifyBtn").textContent = "🔔 通知已開啟";
+  renderAll();
+  const snap = await api("/api/snapshot").catch(() => null);
+  if (snap?.rows?.length) {
+    const by = Object.fromEntries(snap.rows.map(r => [r.symbol, r]));
+    const pick = list => list.map(s => by[s] || by[s + "O"]).filter(Boolean);
+    state.scan = pick(state.data.watchlist); state.holdings = pick(state.data.holdings);
+    if (state.scan.length || state.holdings.length) { state.snap = new Date(snap.generated_at).toLocaleString([], {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"}); renderAll(); }
+  }
   refreshAll();
 })();
 </script>

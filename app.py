@@ -21,7 +21,7 @@ MAX_SYMBOLS = 80
 # 全市場掃描結果：GitHub Actions 每天產生，存在 scan-data 分支；本機可用 python market_scan.py 產生 scan_result.json
 SCAN_URL = os.environ.get("SCAN_URL", "https://raw.githubusercontent.com/ck5227/stock-radar/scan-data/result.json")
 LOCAL_SCAN = os.path.join(BASE, "scan_result.json")
-_scan_cache = {"t": 0, "data": None}
+_remote = {}   # 檔名 → (時間, 內容)
 DEFAULTS = {
     "watchlist": [
         "2330.TW", "2317.TW", "2454.TW", "2308.TW", "2382.TW", "3711.TW", "2412.TW", "2881.TW",
@@ -100,20 +100,40 @@ def sitemap():
     return app.response_class(body, mimetype="application/xml")
 
 
+def daily_json(url, local):
+    """每日排程產生的檔案：優先用線上版（快取 10 分鐘），抓不到用上次的，再不行用本機檔。"""
+    hit = _remote.get(url)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    try:
+        with urllib.request.urlopen(url, timeout=20) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        _remote[url] = (time.time(), data)
+        return data
+    except Exception:
+        if hit:
+            return hit[1]
+        if os.path.exists(local):
+            with open(local, encoding="utf-8") as f:
+                return json.load(f)
+        raise
+
+
 @app.get("/api/market-scan")
 def market_scan():
-    # 優先用線上每日結果（快取 10 分鐘）；抓不到時才用本機 scan_result.json
-    if _scan_cache["data"] is None or time.time() - _scan_cache["t"] > 600:
-        try:
-            with urllib.request.urlopen(SCAN_URL, timeout=20) as r:
-                _scan_cache.update(t=time.time(), data=json.loads(r.read().decode("utf-8")))
-        except Exception as e:
-            if _scan_cache["data"] is None:
-                if os.path.exists(LOCAL_SCAN):
-                    with open(LOCAL_SCAN, encoding="utf-8") as f:
-                        return jsonify(json.load(f))
-                return jsonify({"error": f"還沒有掃描結果：{e}"}), 503
-    return jsonify(_scan_cache["data"])
+    try:
+        return jsonify(daily_json(SCAN_URL, LOCAL_SCAN))
+    except Exception as e:
+        return jsonify({"error": f"還沒有掃描結果：{e}"}), 503
+
+
+@app.get("/api/snapshot")
+def snapshot():
+    # 最近一次收盤後預先算好的結果，讓網頁一打開就有內容，即時資料算好後再換掉
+    try:
+        return jsonify(daily_json(SCAN_URL.replace("result.json", "snapshot.json"), os.path.join(BASE, "snapshot.json")))
+    except Exception:
+        return jsonify({"rows": []})
 
 
 @app.get("/api/version")

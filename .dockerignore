@@ -5,3 +5,6 @@ __pycache__/
 alert_state.json
 .github/
 scan_result.json
+snapshot.json
+tests/
+site/

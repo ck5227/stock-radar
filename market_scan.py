@@ -15,6 +15,7 @@ import csv
 import datetime as dt
 import io
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -33,6 +34,14 @@ TW_LISTED = """2330 2317 2454 2308 2382 2881 2882 2891 2303 3711 2412 2886 2884 
 2404 3044 3036 1476 9921 2633 2618 2610 1402 1504 1513 1519 2201 2313 2367 3006 3023 3189 3406 6271
 6409 6531""".split()
 TW_OTC = "5274 3529 6488 8299 8069 5347 3105 6274 3324 3264".split()
+
+
+# 快照：常見股票與 ETF 的完整分析結果，網站開啟時先顯示，不必等即時計算。
+# 這是固定的公開清單，與任何人的持股無關。
+SNAPSHOT = """2330 2317 2454 2308 2382 3711 2412 2881 2882 2891 2303 1216 2912 3008 6669 2603
+0050 006208 0056 00878 00919 00929 00713
+AAPL MSFT NVDA GOOGL GOOG AMZN META AVGO COST KO AXP V BRK-B TSLA AMD NFLX CRM ORCL BAC CVX OXY KHC MCO CB MA TSM
+VOO SPY VTI VT QQQ SCHD VYM BND""".split()
 
 
 def universe():
@@ -123,6 +132,11 @@ def main(out):
     }
     with open(out, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=1)
+    with ThreadPoolExecutor(6) as pool:
+        snap = [a for a in pool.map(one, SNAPSHOT) if a]
+    with open(os.path.join(os.path.dirname(os.path.abspath(out)), "snapshot.json"), "w", encoding="utf-8") as f:
+        json.dump({"generated_at": result["generated_at"], "rows": snap}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"快照：{len(snap)}/{len(SNAPSHOT)} 檔")
     print(f"完成：A {result['counts']['A']}、B {result['counts']['B']}、C {result['counts']['C']}（{time.time() - t0:.0f}s）")
 
 

@@ -5,4 +5,4 @@ services:
     runtime: docker
     plan: free
     healthCheckPath: /
-    autoDeploy: true
+    autoDeploy: false   # 由 .github/workflows/deploy.yml 在檢查通過後觸發
