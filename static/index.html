@@ -15,6 +15,7 @@
 <meta property="og:locale" content="zh_TW">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"選股雷達","url":"https://stock-radar-aaez.onrender.com/","applicationCategory":"FinanceApplication","operatingSystem":"Web","inLanguage":"zh-Hant","description":"免費線上選股工具：結合 Mark Minervini 趨勢樣板（SEPA）與 Warren Buffett 價值投資，自動分析台股與美股，提供短線、長線與超長線（5 年以上）的買進、賣出、加碼建議、大盤方向、AI 泡沫警示與歷史回測。","offers":{"@type":"Offer","price":"0","priceCurrency":"TWD"}}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>try{var t=localStorage.getItem("srTheme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{
   --bg:#f5f6f8; --panel:#fff; --ink:#1b1f24; --muted:#6b7380; --line:#e3e6ea;
@@ -137,71 +138,80 @@ h3{font-size:14px;margin:14px 0 6px}
 .doc table{width:auto}.doc td{text-align:left;white-space:normal}
 .note{font-size:12px;color:var(--muted);margin-top:14px}
 /* ================= 黑白灰主題 =================
-   只用墨色與灰階。層次靠留白、字重與「實心／外框」區分：需要留意的狀態用實心，其餘只留細框。 */
-:root{--bg:#fff;--panel:#fff;--ink:#111;--muted:#757575;--line:#e6e6e6;--soft:#f6f6f6;
-  --up:#111;--down:#111;--accent:#111;--accent-soft:#f6f6f6;--pass:#111;--fail:#111;--na:#bdbdbd;
-  --strong:#111;--buy:#111;--watch:#757575;--avoid:#757575;--sell:#111;--trim:#111;--hold:#757575;--add:#111}
-@media (prefers-color-scheme: dark){
-  :root{--bg:#0b0b0b;--panel:#0b0b0b;--ink:#ececec;--muted:#8a8a8a;--line:#262626;--soft:#151515;
-    --up:#ececec;--down:#ececec;--accent:#ececec;--accent-soft:#151515;--pass:#ececec;--fail:#ececec;--na:#555;
-    --strong:#ececec;--buy:#ececec;--watch:#8a8a8a;--avoid:#8a8a8a;--sell:#ececec;--trim:#ececec;--hold:#8a8a8a;--add:#ececec}
-}
-body{font:15px/1.65 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:.01em}
-.badge{display:inline-block;background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:2px;font-weight:500;letter-spacing:.08em;padding:3px 10px;white-space:nowrap}
-.a-賣出,.a-減碼,.a-加碼,.a-強力買進,.m-空頭,.m-危險,.m-警戒,.s-明顯轉弱,.s-很強{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.a-買進,.m-修正,.m-注意,.s-轉弱,.s-偏強{background:transparent;border-color:var(--ink);color:var(--ink)}
-.a-續抱,.a-觀察,.a-避開,.m-多頭,.m-正常,.s-正常,.s-中性,.s-偏弱{background:transparent;border-color:var(--line);color:var(--muted)}
-button{border-radius:2px}
-input,select{border-radius:2px;background:transparent}
+   只用墨色與灰階：暖白底、白色卡片、細線與柔和陰影。需要留意的狀態用實心標籤，其餘用淺灰。
+   預設跟隨系統的淺色／深色，右上角的按鈕可以固定其中一種（存在 localStorage 的 srTheme）。 */
+:root{--bg:#f6f6f3;--panel:#fff;--ink:#1c1c1e;--muted:#6e6e73;--line:#e6e6e2;--soft:#f2f2ee;--chip:#eeeeea;--shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.05);--up:#1c1c1e;--down:#1c1c1e;--accent:#1c1c1e;--accent-soft:#f2f2ee;--pass:#1c1c1e;--fail:#1c1c1e;--na:#c4c4c0;--strong:#1c1c1e;--buy:#1c1c1e;--watch:#6e6e73;--avoid:#6e6e73;--sell:#1c1c1e;--trim:#1c1c1e;--hold:#6e6e73;--add:#1c1c1e}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1d1d1f;--panel:#262628;--ink:#f3f3f4;--muted:#a3a3a8;--line:#38383b;--soft:#2e2e31;--chip:#353538;--shadow:0 1px 2px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.22);--up:#f3f3f4;--down:#f3f3f4;--accent:#f3f3f4;--accent-soft:#2e2e31;--pass:#f3f3f4;--fail:#f3f3f4;--na:#5c5c60;--strong:#f3f3f4;--buy:#f3f3f4;--watch:#a3a3a8;--avoid:#a3a3a8;--sell:#f3f3f4;--trim:#f3f3f4;--hold:#a3a3a8;--add:#f3f3f4}}
+:root[data-theme="dark"]{--bg:#1d1d1f;--panel:#262628;--ink:#f3f3f4;--muted:#a3a3a8;--line:#38383b;--soft:#2e2e31;--chip:#353538;--shadow:0 1px 2px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.22);--up:#f3f3f4;--down:#f3f3f4;--accent:#f3f3f4;--accent-soft:#2e2e31;--pass:#f3f3f4;--fail:#f3f3f4;--na:#5c5c60;--strong:#f3f3f4;--buy:#f3f3f4;--watch:#a3a3a8;--avoid:#a3a3a8;--sell:#f3f3f4;--trim:#f3f3f4;--hold:#a3a3a8;--add:#f3f3f4}
+body{background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:.01em}
+.badge{display:inline-block;background:var(--chip);color:var(--muted);border:0;border-radius:999px;font-weight:500;letter-spacing:.06em;padding:4px 12px;white-space:nowrap}
+.a-賣出,.a-減碼,.a-加碼,.a-強力買進,.m-空頭,.m-危險,.m-警戒,.s-明顯轉弱,.s-很強{background:var(--ink);color:var(--bg)}
+.a-買進,.m-修正,.m-注意,.s-轉弱,.s-偏強{background:transparent;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)}
+.a-續抱,.a-觀察,.a-避開,.m-多頭,.m-正常,.s-正常,.s-中性,.s-偏弱{background:var(--chip);color:var(--muted)}
+button{border-radius:999px;transition:border-color .15s,background .15s,color .15s}
+input,select{border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+input:focus,select:focus{outline:none;border-color:var(--ink)}
 summary{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
 .err{color:var(--ink);font-weight:600}
-header{position:static;padding:26px 24px 14px;border-bottom:0;background:transparent}
-h1{font-size:20px;font-weight:600;letter-spacing:.1em}
+header{position:static;padding:28px 28px 12px;border-bottom:0;background:transparent}
+h1{font-size:22px;font-weight:600;letter-spacing:.08em}
 h1 small{display:block;margin:6px 0 0;letter-spacing:.04em}
-.status{gap:12px}
-button{background:transparent;border-color:var(--line);padding:6px 14px}
+.status{gap:10px}
+button{background:var(--panel);border:1px solid var(--line);padding:7px 16px}
 button:hover{border-color:var(--ink)}
 button.primary,.viewbar button.on,.tabs-sm button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-nav{padding:0 24px;gap:22px;background:transparent}
-nav button{padding:10px 0;font-size:14px;letter-spacing:.06em;border:0;border-bottom:1px solid transparent}
-nav button.on{border-bottom-color:var(--ink)}
-.market{padding:12px 24px;gap:6px 28px;background:transparent;font-size:12px}
-main{padding:30px 24px;max-width:1080px}
-.cards{gap:24px;margin-bottom:26px}
-.card{border:0;border-top:1px solid var(--ink);border-radius:0;background:transparent;padding:12px 0 2px}
-.card.on{box-shadow:none;border-top-width:3px;padding-top:10px}
-.card .n{font-size:32px;font-weight:300;line-height:1.3}
-.panel{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;overflow:visible}
-.toolbar{padding:14px 0}
-th{font-weight:400;letter-spacing:.06em}
-th,td{padding:14px 10px}
-th:first-child,td:first-child{padding-left:0}
+button.x{border:0;background:none;border-radius:8px;padding:4px 8px}
+nav{padding:0 28px;gap:26px;background:transparent;border-bottom:1px solid var(--line)}
+nav button{border:0;border-radius:0;background:none;padding:12px 0;font-size:14px;letter-spacing:.06em;border-bottom:2px solid transparent;color:var(--muted)}
+nav button:hover{color:var(--ink)}
+nav button.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.market{padding:14px 28px 4px;gap:8px 28px;background:transparent;border-bottom:0;font-size:12px}
+main{padding:18px 28px 40px;max-width:1120px}
+.cards{gap:14px;margin-bottom:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
+.card.on{border-color:var(--ink);box-shadow:var(--shadow)}
+.card .n{font-size:30px;font-weight:300;line-height:1.2;margin-bottom:8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.toolbar{padding:14px 18px}
+th{font-weight:500;letter-spacing:.06em}
+th,td{padding:14px}
+th:first-child,td:first-child{padding-left:18px}
+th:last-child,td:last-child{padding-right:18px}
+tbody tr:last-child td{border-bottom:0}
 tbody tr[data-s]:hover{background:var(--soft)}
-.sym{letter-spacing:.02em}
+.badge.sm{padding:2px 10px}
 .down{color:var(--muted)}
 .c-chg.down,.m-chg.down,.market .down{color:var(--ink)}
 .c-chg.up::before,.m-chg.up::before,.market .up::before{content:"▲ ";font-size:.65em;vertical-align:.15em}
 .c-chg.down::before,.m-chg.down::before,.market .down::before{content:"▼ ";font-size:.65em;vertical-align:.15em}
 .msg{color:var(--ink)}
-.warn{border:0;border-left:2px solid var(--ink);border-radius:0;background:transparent}
-.bt-controls{padding:14px 0}
+.warn{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--ink);border-radius:10px}
+.bt-controls{padding:14px 18px}
 .bt-cmp tr.best td{background:var(--soft)}
-.doc{border:0;border-radius:0;background:transparent;padding:0}
+.doc{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px 28px 24px}
 .doc h2{font-size:17px;font-weight:600;letter-spacing:.04em}
 h3{font-weight:600;letter-spacing:.03em;margin:22px 0 8px}
+.adv{margin-top:18px}
+.adv>summary{font-size:14px;letter-spacing:.04em}
+.adv[open]>summary{margin-bottom:14px}
 .chk .ok::before{content:"● "}.chk .no::before{content:"○ "}
-dialog{border:1px solid var(--line);border-radius:2px;box-shadow:0 24px 80px rgba(0,0,0,.18)}
-.verdict>div{background:transparent;border-radius:0;border-top:1px solid var(--line);padding:12px 0}
-.site-foot{max-width:1080px;padding:8px 24px 44px}
-@keyframes flash{from{background:var(--soft);box-shadow:inset 2px 0 0 var(--ink)}to{background:transparent}}
+dialog{border:1px solid var(--line);border-radius:16px;box-shadow:0 30px 90px rgba(0,0,0,.28)}
+.verdict>div{background:var(--soft);border-radius:12px;padding:14px 16px}
+.site-foot{max-width:1120px;padding:8px 28px 44px}
+@keyframes flash{from{background:var(--soft);box-shadow:inset 3px 0 0 var(--ink)}to{background:transparent}}
 @media (max-width:640px){
-  header{padding:18px 16px 10px}
-  nav{padding:0 16px;gap:16px;overflow-x:auto}
-  nav button{padding:10px 0;white-space:nowrap}
-  .market{padding:10px 16px}
-  main{padding:20px 16px}
-  .cards{gap:12px}
-  .card .n{font-size:24px}
+  header{padding:18px 16px 8px}
+  nav{padding:0 16px;gap:18px;overflow-x:auto}
+  nav button{padding:11px 0;white-space:nowrap}
+  .market{padding:12px 16px 2px}
+  main{padding:14px 12px 32px}
+  .cards{gap:8px}
+  .card{padding:10px 10px;border-radius:12px}
+  .card .n{font-size:22px;margin-bottom:4px}
+  #scanTable tr,#holdTable tr{padding:12px 14px}
+  .mkt-t tr{padding:12px 14px}
+  .toolbar{padding:12px 14px}
+  .doc{padding:8px 18px 20px}
   .site-foot{padding:8px 16px 36px}
 }
 </style>
@@ -213,20 +223,20 @@ dialog{border:1px solid var(--line);border-radius:2px;box-shadow:0 24px 80px rgb
     <span id="updated">尚未更新</span>
     <span id="countdown"></span>
     <label>每 <input id="refreshMin" type="number" min="1" max="120" style="width:56px"> 分鐘自動更新</label>
+    <button id="themeBtn" title="切換淺色／深色"></button>
     <button id="notifyBtn" title="持股建議改變時跳出通知">通知</button>
     <button class="primary" id="refreshBtn">立即更新</button>
   </div>
 </header>
 <nav>
-  <button data-tab="scan" class="on">選股</button>
+  <button data-tab="hold" class="on">我的持股</button>
+  <button data-tab="scan">觀察清單</button>
   <button data-tab="mkt">全市場掃描</button>
-  <button data-tab="hold">我的持股</button>
-  <button data-tab="bt">回測</button>
   <button data-tab="doc">說明</button>
 </nav>
 <div class="market" id="market"></div>
 <main>
-  <section id="tab-scan">
+  <section id="tab-scan" hidden>
     <div class="viewbar"><span class="muted">你打算持有多久？</span><button data-view="ultra">5 年以上</button><button data-view="long">半年到一年</button><button data-view="short">約 1 個月</button>
       <label class="muted"><input type="checkbox" data-allviews> 同時顯示其他期間</label></div>
     <p class="viewnote muted" data-viewnote></p>
@@ -250,7 +260,7 @@ dialog{border:1px solid var(--line);border-radius:2px;box-shadow:0 24px 80px rgb
     <div id="mktOut"></div>
   </section>
 
-  <section id="tab-hold" hidden>
+  <section id="tab-hold">
     <div class="viewbar"><span class="muted">你打算持有多久？</span><button data-view="ultra">5 年以上</button><button data-view="long">半年到一年</button><button data-view="short">約 1 個月</button>
       <label class="muted"><input type="checkbox" data-allviews> 同時顯示其他期間</label></div>
     <p class="viewnote muted" data-viewnote></p>
@@ -266,19 +276,6 @@ dialog{border:1px solid var(--line);border-radius:2px;box-shadow:0 24px 80px rgb
       </div>
       <div class="scroll"><table id="holdTable"></table></div>
     </div>
-  </section>
-
-  <section id="tab-bt" hidden>
-    <div class="panel" style="margin-bottom:16px">
-      <div class="bt-controls">
-        <label>回測股票 <select id="btScope"><option value="watchlist">選股清單</option><option value="holdings">我的持股</option></select></label>
-        <label>期間 <select id="btYears"><option value="3">近 3 年</option><option value="5" selected>近 5 年</option><option value="10">近 10 年</option></select></label>
-        <button class="primary" id="btRun">開始回測</button>
-        <span class="muted" id="btMsg" style="font-size:13px"></span>
-      </div>
-    </div>
-    <div id="btOut"></div>
-    <div id="rollOut" style="margin-top:16px"></div>
   </section>
 
   <section id="tab-doc" hidden>
@@ -297,20 +294,6 @@ dialog{border:1px solid var(--line);border-radius:2px;box-shadow:0 24px 80px rgb
       <p>頁面預設顯示「5 年以上」的建議，可以切換成半年到一年或約 1 個月。<b>約 1 個月的欄位只描述目前強弱</b>（很強、偏強、中性、偏弱；已持有則是偏強、正常、轉弱、明顯轉弱），不寫成買賣建議，因為歷史實測沒有預測力。下方的規則說明仍用原本的名稱：<b>短線</b>以 Minervini 的買點與停損為主，回測中持有中位數約 3–4 週、賺錢的部位約 2 個月；<b>長線</b>以 Buffett 的公司品質為主、只用 200 日線把關趨勢，持有中位數約 6 個月、賺錢的部位約 11 個月。長線不因一般回檔或估值偏高就減碼，只在跌破 200 日線或基本面不符合標準時動作。</p>
       <h3>超長線（5 年以上）</h3>
       <p>持有 5 年以上時，股價大跌幾乎一定會遇到，所以<b>不看均線與大盤</b>，只看公司體質（品質 70 分以上且獲利穩定成長）與買進價格。安全邊際 25% 以上為「強力買進」；股價不高於內在價值 1.5 倍可「買進」或分批買；太貴就「觀察」。已持有時，股價下跌不是賣出理由，只有公司體質不符合長期持有標準（品質低於 50 分）才減碼或賣出。免費資料只有約 4–5 年財報，無法確認 10 年以上的紀錄，買進前請自行確認公司的長期競爭力。</p>
-      <h3>選股建議（約 1 個月的判斷規則）</h3>
-      <table>
-        <tr><td><span class="badge a-強力買進">強力買進</span></td><td>趨勢正在買點，而且是優質企業（兩者都同意）</td></tr>
-        <tr><td><span class="badge a-買進">買進</span></td><td>趨勢在買點且基本面不差；或是好公司價格便宜且沒有在跌</td></tr>
-        <tr><td><span class="badge a-觀察">觀察</span></td><td>其中一面不錯，另一面還沒到位，先放觀察</td></tr>
-        <tr><td><span class="badge a-避開">避開</span></td><td>正在下跌趨勢，或趨勢與基本面都弱</td></tr>
-      </table>
-      <h3>持股建議（約 1 個月的判斷規則）</h3>
-      <table>
-        <tr><td><span class="badge a-賣出">賣出</span></td><td>趨勢破壞（跌破 200 日線、帶量跌破 50 日線）且公司不夠優質，或基本面不符合標準（品質低於 50 分）</td></tr>
-        <tr><td><span class="badge a-減碼">減碼</span></td><td>出現警訊（跌破 50 日線、從高點回落 15%、短線過熱、嚴重高估）；優質企業趨勢轉壞時也先減碼而不是全賣</td></tr>
-        <tr><td><span class="badge a-續抱">續抱</span></td><td>沒有轉壞的訊號</td></tr>
-        <tr><td><span class="badge a-加碼">加碼</span></td><td>帶量突破、回測 21 日均線量縮，或優質企業出現 25% 以上安全邊際</td></tr>
-      </table>
       <h3>這些訊號準不準？（歷史實測）</h3>
       <p><b>這個工具不能預測股市。</b>用 608 檔台股、美股近 11 年（2015–2026）的資料實測，訊號出現後的股價表現和「任何一天」幾乎沒有差別：</p>
       <table>
@@ -334,6 +317,38 @@ dialog{border:1px solid var(--line);border-radius:2px;box-shadow:0 24px 80px rgb
       </ul>
       <p class="note">股價資料來自 Yahoo Finance，約延遲 15–20 分鐘；財報每 12 小時更新。本工具依公開規則自動計算，不構成投資建議。</p>
     </div>
+    <details class="adv"><summary>進階：約 1 個月的判斷規則</summary>
+      <div class="doc">
+      <p class="note">這些規則決定「約 1 個月」欄位顯示的強弱。歷史實測沒有預測力，所以預設收起來。</p>
+      <h3>選股建議（約 1 個月的判斷規則）</h3>
+      <table>
+        <tr><td><span class="badge a-強力買進">強力買進</span></td><td>趨勢正在買點，而且是優質企業（兩者都同意）</td></tr>
+        <tr><td><span class="badge a-買進">買進</span></td><td>趨勢在買點且基本面不差；或是好公司價格便宜且沒有在跌</td></tr>
+        <tr><td><span class="badge a-觀察">觀察</span></td><td>其中一面不錯，另一面還沒到位，先放觀察</td></tr>
+        <tr><td><span class="badge a-避開">避開</span></td><td>正在下跌趨勢，或趨勢與基本面都弱</td></tr>
+      </table>
+      <h3>持股建議（約 1 個月的判斷規則）</h3>
+      <table>
+        <tr><td><span class="badge a-賣出">賣出</span></td><td>趨勢破壞（跌破 200 日線、帶量跌破 50 日線）且公司不夠優質，或基本面不符合標準（品質低於 50 分）</td></tr>
+        <tr><td><span class="badge a-減碼">減碼</span></td><td>出現警訊（跌破 50 日線、從高點回落 15%、短線過熱、嚴重高估）；優質企業趨勢轉壞時也先減碼而不是全賣</td></tr>
+        <tr><td><span class="badge a-續抱">續抱</span></td><td>沒有轉壞的訊號</td></tr>
+        <tr><td><span class="badge a-加碼">加碼</span></td><td>帶量突破、回測 21 日均線量縮，或優質企業出現 25% 以上安全邊際</td></tr>
+      </table>
+      </div>
+    </details>
+    <details class="adv"><summary>進階：歷史回測</summary>
+      <p class="note" style="margin:0 0 12px">把趨勢買賣規則套用到過去的股價，和「買了一直放著」比較。結論是照訊號進出並沒有比較好，留著供查證。</p>
+    <div class="panel" style="margin-bottom:16px">
+      <div class="bt-controls">
+        <label>回測股票 <select id="btScope"><option value="watchlist">觀察清單</option><option value="holdings">我的持股</option></select></label>
+        <label>期間 <select id="btYears"><option value="3">近 3 年</option><option value="5" selected>近 5 年</option><option value="10">近 10 年</option></select></label>
+        <button class="primary" id="btRun">開始回測</button>
+        <span class="muted" id="btMsg" style="font-size:13px"></span>
+      </div>
+    </div>
+    <div id="btOut"></div>
+    <div id="rollOut" style="margin-top:16px"></div>
+    </details>
   </section>
 </main>
 
@@ -648,7 +663,7 @@ function renderMarketScan() {
           <td class="failed why">${r.failed.length ? r.failed.map(esc).join("、") : "全部通過"}</td>
           <td class="c-rm">${inList(r.symbol) ? '<span class="muted" style="font-size:12px">已在清單</span>' : `<button data-add="${esc(r.symbol)}">＋清單</button>`}</td></tr>`).join("") + "</tbody>"
         : `<tbody><tr><td class="empty">今天沒有符合的股票</td></tr></tbody>`}</table></div></div>`;
-  }).join("") + `<p class="note">只掃描台股約 100 檔大型股與美股 S&amp;P 500；「全部符合」條件很嚴格，很多天會是 0 檔。點股票看詳細條件，按「＋清單」加入選股清單持續追蹤。不構成投資建議。</p>`;
+  }).join("") + `<p class="note">只掃描台股約 100 檔大型股與美股 S&amp;P 500；「全部符合」條件很嚴格，很多天會是 0 檔。點股票看詳細條件，按「＋清單」加入觀察清單持續追蹤。不構成投資建議。</p>`;
   document.querySelectorAll("#mktOut tr[data-s]").forEach(tr => tr.onclick = e => { if (!e.target.closest("button")) openDetail(tr.dataset.s); });
   document.querySelectorAll("#mktOut [data-add]").forEach(b => b.onclick = async () => {
     b.disabled = true; b.textContent = "加入中…";
@@ -738,6 +753,19 @@ function renderBt() {
       <tr hidden data-tr="${esc(r.symbol)}"><td colspan="8" style="padding:0 8px 10px"><table class="trades"><thead><tr><th class="l">買進日</th><th>買價</th><th class="l">賣出日</th><th>賣價</th><th>報酬</th><th>天數</th><th class="l">出場原因</th></tr></thead><tbody>${tradeRows(r)}</tbody></table></td></tr>`).join("") + "</tbody>";
   document.querySelectorAll("[data-bt]").forEach(tr => tr.onclick = () => { const d = document.querySelector(`[data-tr="${tr.dataset.bt}"]`); d.hidden = !d.hidden; });
 }
+
+// 淺色／深色：預設跟隨系統，按鈕可固定其中一種
+const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+function paintTheme() { $("#themeBtn").textContent = isDark() ? "淺色" : "深色"; }
+$("#themeBtn").onclick = () => {
+  const t = isDark() ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("srTheme", t); } catch (e) {}
+  paintTheme();
+  if (typeof detail !== "undefined" && detail.open) detail.close();   // 走勢圖顏色在開啟時決定
+};
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paintTheme);
+paintTheme();
 
 // ---------- 更新
 async function loadScan() {
