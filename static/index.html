@@ -38,7 +38,7 @@ h1 small{font-weight:400;color:var(--muted);font-size:12px;margin-left:8px}
 .status{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:12px;flex-wrap:wrap}
 button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:6px 12px;cursor:pointer}
 button:hover{border-color:var(--accent)}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 button.x{border:0;background:none;color:var(--muted);padding:4px 8px;font-size:16px}
 button.x:hover{color:var(--fail)}
 nav{display:flex;gap:4px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -60,7 +60,7 @@ th.l,td.l{text-align:left}
 tbody tr[data-s]:hover{background:var(--accent-soft);cursor:pointer}
 .sym{font-weight:600}.nm{color:var(--muted);font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;display:block}
 .up{color:var(--up)}.down{color:var(--down)}.muted{color:var(--muted)}
-.badge{display:inline-block;min-width:64px;text-align:center;font-weight:700;padding:4px 10px;border-radius:6px;color:#fff}
+.badge{display:inline-block;min-width:64px;text-align:center;font-weight:700;padding:4px 10px;border-radius:6px;color:var(--bg)}
 .a-強力買進{background:var(--strong)}.a-買進{background:var(--buy)}.a-觀察{background:var(--watch)}.a-避開{background:var(--avoid)}
 .s-很強,.s-偏強{background:var(--add)}.s-中性,.s-正常{background:var(--hold)}.s-偏弱,.s-轉弱{background:var(--trim)}.s-明顯轉弱{background:var(--avoid)}
 .a-賣出{background:var(--sell)}.a-減碼{background:var(--trim)}.a-續抱{background:var(--hold)}.a-加碼{background:var(--add)}
@@ -98,11 +98,11 @@ button:disabled{opacity:.6;cursor:wait}
 .bt-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px}
 .bt-cmp tr.best td{background:var(--accent-soft)}
 .tabs-sm{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.tabs-sm button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs-sm button.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 .trades td,.trades th{font-size:12px;padding:5px 8px}
 .warn{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--trim);padding:10px 14px;border-radius:6px;font-size:13px;margin:0 0 16px;color:var(--muted)}
 .viewbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:13px}
-.viewbar button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.viewbar button.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 .viewnote{font-size:12px;margin:0 0 10px}.viewnote:empty{display:none}
 .stale{opacity:.75}
 .dual{display:flex;align-items:center;gap:6px;margin:2px 0;white-space:nowrap}
@@ -136,6 +136,74 @@ h3{font-size:14px;margin:14px 0 6px}
 .doc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 24px 20px;max-width:860px}
 .doc table{width:auto}.doc td{text-align:left;white-space:normal}
 .note{font-size:12px;color:var(--muted);margin-top:14px}
+/* ================= 黑白灰主題 =================
+   只用墨色與灰階。層次靠留白、字重與「實心／外框」區分：需要留意的狀態用實心，其餘只留細框。 */
+:root{--bg:#fff;--panel:#fff;--ink:#111;--muted:#757575;--line:#e6e6e6;--soft:#f6f6f6;
+  --up:#111;--down:#111;--accent:#111;--accent-soft:#f6f6f6;--pass:#111;--fail:#111;--na:#bdbdbd;
+  --strong:#111;--buy:#111;--watch:#757575;--avoid:#757575;--sell:#111;--trim:#111;--hold:#757575;--add:#111}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0b0b0b;--panel:#0b0b0b;--ink:#ececec;--muted:#8a8a8a;--line:#262626;--soft:#151515;
+    --up:#ececec;--down:#ececec;--accent:#ececec;--accent-soft:#151515;--pass:#ececec;--fail:#ececec;--na:#555;
+    --strong:#ececec;--buy:#ececec;--watch:#8a8a8a;--avoid:#8a8a8a;--sell:#ececec;--trim:#ececec;--hold:#8a8a8a;--add:#ececec}
+}
+body{font:15px/1.65 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:.01em}
+.badge{display:inline-block;background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:2px;font-weight:500;letter-spacing:.08em;padding:3px 10px;white-space:nowrap}
+.a-賣出,.a-減碼,.a-加碼,.a-強力買進,.m-空頭,.m-危險,.m-警戒,.s-明顯轉弱,.s-很強{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.a-買進,.m-修正,.m-注意,.s-轉弱,.s-偏強{background:transparent;border-color:var(--ink);color:var(--ink)}
+.a-續抱,.a-觀察,.a-避開,.m-多頭,.m-正常,.s-正常,.s-中性,.s-偏弱{background:transparent;border-color:var(--line);color:var(--muted)}
+button{border-radius:2px}
+input,select{border-radius:2px;background:transparent}
+summary{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.err{color:var(--ink);font-weight:600}
+header{position:static;padding:26px 24px 14px;border-bottom:0;background:transparent}
+h1{font-size:20px;font-weight:600;letter-spacing:.1em}
+h1 small{display:block;margin:6px 0 0;letter-spacing:.04em}
+.status{gap:12px}
+button{background:transparent;border-color:var(--line);padding:6px 14px}
+button:hover{border-color:var(--ink)}
+button.primary,.viewbar button.on,.tabs-sm button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+nav{padding:0 24px;gap:22px;background:transparent}
+nav button{padding:10px 0;font-size:14px;letter-spacing:.06em;border:0;border-bottom:1px solid transparent}
+nav button.on{border-bottom-color:var(--ink)}
+.market{padding:12px 24px;gap:6px 28px;background:transparent;font-size:12px}
+main{padding:30px 24px;max-width:1080px}
+.cards{gap:24px;margin-bottom:26px}
+.card{border:0;border-top:1px solid var(--ink);border-radius:0;background:transparent;padding:12px 0 2px}
+.card.on{box-shadow:none;border-top-width:3px;padding-top:10px}
+.card .n{font-size:32px;font-weight:300;line-height:1.3}
+.panel{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;overflow:visible}
+.toolbar{padding:14px 0}
+th{font-weight:400;letter-spacing:.06em}
+th,td{padding:14px 10px}
+th:first-child,td:first-child{padding-left:0}
+tbody tr[data-s]:hover{background:var(--soft)}
+.sym{letter-spacing:.02em}
+.down{color:var(--muted)}
+.c-chg.down,.m-chg.down,.market .down{color:var(--ink)}
+.c-chg.up::before,.m-chg.up::before,.market .up::before{content:"▲ ";font-size:.65em;vertical-align:.15em}
+.c-chg.down::before,.m-chg.down::before,.market .down::before{content:"▼ ";font-size:.65em;vertical-align:.15em}
+.msg{color:var(--ink)}
+.warn{border:0;border-left:2px solid var(--ink);border-radius:0;background:transparent}
+.bt-controls{padding:14px 0}
+.bt-cmp tr.best td{background:var(--soft)}
+.doc{border:0;border-radius:0;background:transparent;padding:0}
+.doc h2{font-size:17px;font-weight:600;letter-spacing:.04em}
+h3{font-weight:600;letter-spacing:.03em;margin:22px 0 8px}
+.chk .ok::before{content:"● "}.chk .no::before{content:"○ "}
+dialog{border:1px solid var(--line);border-radius:2px;box-shadow:0 24px 80px rgba(0,0,0,.18)}
+.verdict>div{background:transparent;border-radius:0;border-top:1px solid var(--line);padding:12px 0}
+.site-foot{max-width:1080px;padding:8px 24px 44px}
+@keyframes flash{from{background:var(--soft);box-shadow:inset 2px 0 0 var(--ink)}to{background:transparent}}
+@media (max-width:640px){
+  header{padding:18px 16px 10px}
+  nav{padding:0 16px;gap:16px;overflow-x:auto}
+  nav button{padding:10px 0;white-space:nowrap}
+  .market{padding:10px 16px}
+  main{padding:20px 16px}
+  .cards{gap:12px}
+  .card .n{font-size:24px}
+  .site-foot{padding:8px 16px 36px}
+}
 </style>
 </head>
 <body>
@@ -145,7 +213,7 @@ h3{font-size:14px;margin:14px 0 6px}
     <span id="updated">尚未更新</span>
     <span id="countdown"></span>
     <label>每 <input id="refreshMin" type="number" min="1" max="120" style="width:56px"> 分鐘自動更新</label>
-    <button id="notifyBtn" title="持股建議改變時跳出通知">🔔 通知</button>
+    <button id="notifyBtn" title="持股建議改變時跳出通知">通知</button>
     <button class="primary" id="refreshBtn">立即更新</button>
   </div>
 </header>
@@ -513,11 +581,12 @@ async function openDetail(sym) {
   if (chart) chart.destroy();
   chart = new Chart($("#cv"), {type: "line", data: {labels: c.dates, datasets: [
     {label: "收盤", data: c.close, borderColor: css.getPropertyValue("--ink"), borderWidth: 1.6, pointRadius: 0},
-    {label: "50日線", data: c.ma50, borderColor: "#2f5bd3", borderWidth: 1, pointRadius: 0},
-    {label: "150日線", data: c.ma150, borderColor: "#c77700", borderWidth: 1, pointRadius: 0},
-    {label: "200日線", data: c.ma200, borderColor: "#b42318", borderWidth: 1, pointRadius: 0},
+    // 均線用灰階與虛線區分：越長期的線越淡、間隔越大
+    {label: "50日線", data: c.ma50, borderColor: css.getPropertyValue("--muted"), borderWidth: 1, pointRadius: 0},
+    {label: "150日線", data: c.ma150, borderColor: css.getPropertyValue("--muted"), borderWidth: 1, borderDash: [6, 4], pointRadius: 0},
+    {label: "200日線", data: c.ma200, borderColor: css.getPropertyValue("--muted"), borderWidth: 1, borderDash: [2, 4], pointRadius: 0},
   ]}, options: {maintainAspectRatio: false, interaction: {mode: "index", intersect: false},
-    plugins: {legend: {labels: {color: css.getPropertyValue("--muted"), boxWidth: 12}}},
+    plugins: {legend: {labels: {color: css.getPropertyValue("--muted"), boxWidth: 24, boxHeight: 0}}},
     scales: {x: {ticks: {maxTicksLimit: 8, color: css.getPropertyValue("--muted")}, grid: {display: false}},
              y: {ticks: {color: css.getPropertyValue("--muted")}, grid: {color: css.getPropertyValue("--line")}}}}});
 }
@@ -526,7 +595,7 @@ async function openDetail(sym) {
 $("#notifyBtn").onclick = async () => {
   if (!("Notification" in window)) return alert("此瀏覽器不支援通知");
   const p = await Notification.requestPermission();
-  $("#notifyBtn").textContent = p === "granted" ? "🔔 通知已開啟" : "🔕 通知未開啟";
+  $("#notifyBtn").textContent = p === "granted" ? "通知已開啟" : "通知未開啟";
 };
 function notifyChanges() {
   let prev = {};
@@ -545,7 +614,7 @@ function notifyChanges() {
 
 // ---------- 全市場掃描
 const TIERS = {
-  A: ["⭐ 趨勢面與基本面全部符合", "趨勢樣板 8/8，基本面檢核全部通過，股價也低於內在價值"],
+  A: ["趨勢面與基本面全部符合", "趨勢樣板 8/8，基本面檢核全部通過，股價也低於內在價值"],
   B: ["只差估值：好公司但偏貴", "趨勢 8/8、公司品質全部通過，只有股價高於內在價值"],
   C: ["差一項", "趨勢 8/8，公司品質 80% 以上（只有一項沒過）"],
 };
@@ -708,7 +777,7 @@ function importShared() {
   importShared();
   persist();
   $("#refreshMin").value = state.data.settings.refresh_min;
-  if (window.Notification?.permission === "granted") $("#notifyBtn").textContent = "🔔 通知已開啟";
+  if (window.Notification?.permission === "granted") $("#notifyBtn").textContent = "通知已開啟";
   renderAll();
   const snap = await api("/api/snapshot").catch(() => null);
   if (snap?.rows?.length) {
