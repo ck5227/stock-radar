@@ -4,8 +4,11 @@ name: Market scan
 
 on:
   schedule:
-    - cron: "15 6 * * 1-5"    # 台股收盤後（台北 14:15）
-    - cron: "30 21 * * 1-5"   # 美股收盤後（台北 05:30，夏令時間為 04:30 收盤）
+    # GitHub 常把定時工作延後好幾個小時，所以每個收盤後多排幾個時段；
+    # 3 小時內已經掃過就略過，實際每個交易日約跑 3–4 次
+    - cron: "17 6,8,10,12 * * 1-5"   # 台股收盤後（台北 14:17 起）
+    - cron: "43 21,23 * * 1-5"       # 美股收盤後（台北 05:43 起）
+    - cron: "43 1,3 * * 2-6"         # 同上，跨到隔天（台北 09:43、11:43）
   workflow_dispatch:
 
 permissions:
@@ -16,7 +19,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  fresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      age: ${{ steps.age.outputs.age }}
+    steps:
+      - id: age
+        run: |
+          age=$(curl -fsS "https://raw.githubusercontent.com/${{ github.repository }}/scan-data/result.json" | python3 -c "import sys, json, datetime as d; print(int((d.datetime.now(d.timezone.utc) - d.datetime.fromisoformat(json.load(sys.stdin)['generated_at'])).total_seconds() // 60))" 2>/dev/null || echo 9999)
+          echo "age=$age" >> "$GITHUB_OUTPUT"
+          echo "上次掃描是 $age 分鐘前"
+
   scan:
+    needs: fresh
+    # 手動執行一定跑；排程執行時，3 小時內掃過就略過
+    if: github.event_name != 'schedule' || fromJSON(needs.fresh.outputs.age) > 180
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -192,6 +192,7 @@ h3{font-size:14px;margin:14px 0 6px}
         <input id="addHold" placeholder="輸入你持有的股票代號" style="width:240px">
         <button class="primary" id="addHoldBtn">加入持股</button>
         <button id="copyHold" title="例如貼到手機推播的設定">複製代號清單</button>
+        <button id="shareHold" title="在另一台裝置打開這個連結，就會帶入同一份清單">複製同步連結</button>
         <span class="muted" style="font-size:12px">清單只存在這個瀏覽器裡，不會上傳或公開</span>
         <div id="holdMsg" class="msg"></div>
       </div>
@@ -294,7 +295,7 @@ const fmt = (x, d=2) => x == null ? "–" : Number(x).toLocaleString(undefined, 
 const cls = x => x == null ? "" : x > 0 ? "up" : x < 0 ? "down" : "";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const api = (u, body) => fetch(u, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {}).then(r => r.json());
-const norm = s => { s = s.toUpperCase(); return /^\d{4,6}[A-Z]?$/.test(s) ? s + ".TW" : s; };
+const norm = s => { s = s.trim().toUpperCase().replace(/^BRK[.-]?([AB])$/, "BRK-$1"); return /^\d{4,6}[A-Z]?$/.test(s) ? s + ".TW" : s; };
 const badge = (a, size = "") => `<span class="badge ${size} a-${a}">${a}</span>`;
 // 短線訊號經歷史實測沒有預測力（見「說明」），所以只描述目前狀態，不寫成買賣建議
 const STATUS = {buy: {"強力買進":"很強","買進":"偏強","觀察":"中性","避開":"偏弱"}, hold: {"賣出":"明顯轉弱","減碼":"轉弱","續抱":"正常","加碼":"偏強"}};
@@ -447,6 +448,13 @@ function addFrom(kind, input, msg, btn) {
 }
 $("#addWatchBtn").onclick = () => addFrom("watchlist", $("#addWatch"), $("#watchMsg"), $("#addWatchBtn"));
 $("#addHoldBtn").onclick = () => addFrom("holdings", $("#addHold"), $("#holdMsg"), $("#addHoldBtn"));
+$("#shareHold").onclick = async () => {
+  const codes = state.data.holdings.map(s => s.replace(/\.TWO?$/, "")).join(",");
+  if (!codes) { $("#holdMsg").textContent = "還沒有持股可以分享"; return; }
+  const text = `這個網站：${location.origin}/#h=${codes}　不休眠的 stock.tox.tw：https://stock.tox.tw/#h=${codes}`;
+  try { await navigator.clipboard.writeText(location.origin + "/#h=" + codes); $("#holdMsg").textContent = "已複製連結，在另一台裝置打開就會帶入這份清單。" + text; }
+  catch { $("#holdMsg").textContent = "請手動複製。" + text; }
+};
 $("#copyHold").onclick = async () => {
   const text = state.data.holdings.map(s => s.replace(/\.TWO?$/, "")).join(",");
   if (!text) { $("#holdMsg").textContent = "還沒有持股可以複製"; return; }
@@ -684,8 +692,21 @@ setInterval(() => {
 $("#refreshBtn").onclick = refreshAll;
 $("#refreshMin").onchange = e => { state.data.settings.refresh_min = Math.min(Math.max(parseInt(e.target.value) || 5, 1), 120); persist(); nextAt = Date.now() + state.data.settings.refresh_min * 60000; };
 
+// 同步連結帶來的持股（清單在網址 # 後面，不會傳到伺服器）
+function importShared() {
+  const shared = location.hash.match(/^#h=([A-Za-z0-9.,-]{1,600})$/);   // 同步連結帶來的持股
+  if (shared) {
+    history.replaceState(null, "", location.pathname);
+    const has = s => state.data.holdings.some(x => x === s || x === s + "O");
+    const add = [...new Set(shared[1].split(",").filter(Boolean).map(norm))].filter(s => !has(s)).slice(0, 60);
+    if (add.length && confirm(`把連結裡的 ${add.length} 檔加入這台裝置的持股清單？\n${add.map(s => s.replace(/\.TW$/, "")).join("、")}`)) state.data.holdings = [...state.data.holdings, ...add];
+  }
+}
+
 (async () => {
-  state.data = await loadData(); persist();
+  state.data = await loadData();
+  importShared();
+  persist();
   $("#refreshMin").value = state.data.settings.refresh_min;
   if (window.Notification?.permission === "granted") $("#notifyBtn").textContent = "🔔 通知已開啟";
   renderAll();

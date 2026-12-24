@@ -101,6 +101,16 @@ def test_repair_unadjusted():
     check(analysis.repair_unadjusted(h2)["Close"].iloc[0] == 400.0, "沒有分割紀錄時，真實的大跌不應被改動")
 
 
+def test_dip_alert_rules():
+    import alerts
+    check(alerts.parse_dip_rules("0050:30, voo：15%，*:25, bad, x:200") == [("0050.TW", 0.30), ("VOO", 0.15), ("*", 0.25)], "跌幅門檻解析")
+    check(alerts.dip_due(0.31, 0.30, False) == (True, True), "跌到門檻應通知")
+    check(alerts.dip_due(0.33, 0.30, True) == (False, True), "已通知過不重複")
+    check(alerts.dip_due(0.285, 0.30, True) == (False, True), "門檻附近小幅回升不重置")
+    check(alerts.dip_due(0.25, 0.30, True) == (False, False), "明顯回升後重置")
+    check(alerts.dip_due(0.25, 0.30, False) == (False, False), "還沒跌到不通知")
+
+
 def test_digest_week():
     import alerts
     import datetime as dt

@@ -11,6 +11,8 @@
 另外追蹤「AI 泡沫警示」等級（正常／注意／警戒／危險），等級改變就通知。
 每週六（或之後第一次執行）推播一次摘要，讓人知道系統還在運作；
 資料抓不到或每日掃描太久沒更新時也會通知，一天最多一次。
+自訂跌幅提醒：DIP_ALERTS="0050:30,VOO:15,*:25" 代表 0050 從一年高點跌 30%、VOO 跌 15%、
+其他持股跌 25% 時各通知一次；回升到門檻以上 3 個百分點後重置，下次再跌到才會再通知。
 """
 import datetime as dt
 import json
@@ -18,6 +20,7 @@ import os
 import urllib.request
 
 import analysis
+import backtest
 
 STATE_FILE = "alert_state.json"
 SCAN_URL = os.environ.get("SCAN_URL", "https://raw.githubusercontent.com/ck5227/stock-radar/scan-data/result.json")
@@ -44,6 +47,27 @@ def push(topic, title, message, tag, priority, url):
         body["click"] = url
     req = urllib.request.Request("https://ntfy.sh", json.dumps(body).encode(), {"Content-Type": "application/json"})
     urllib.request.urlopen(req, timeout=20).read()
+
+
+def parse_dip_rules(text):
+    """'0050:30, VOO:15, *:25' → [('0050.TW', 0.30), ('VOO', 0.15), ('*', 0.25)]；格式不對的略過。"""
+    rules = []
+    for part in text.replace("，", ",").replace("：", ":").replace(" ", ",").split(","):
+        sym, sep, pct = part.rpartition(":")
+        try:
+            level = float(pct.strip().rstrip("%")) / 100
+        except ValueError:
+            continue
+        if sep and sym.strip() and 0.01 <= level <= 0.9:
+            rules.append(("*" if sym.strip() == "*" else analysis.normalize_symbol(sym), level))
+    return rules
+
+
+def dip_due(drawdown, level, active):
+    """回傳（要不要通知, 新狀態）。跌到門檻時通知一次；回升到門檻以上 3 個百分點才重置，避免在門檻附近反覆通知。"""
+    if drawdown >= level:
+        return not active, True
+    return False, active and drawdown >= level - 0.03
 
 
 def last_saturday(day):
@@ -113,6 +137,38 @@ def main():
             label, _, buy_key = VIEWS[v]
             check("W", a["symbol"], a[buy_key]["action"], a[buy_key]["reasons"], BUY_ALERT, label)
 
+    # 自訂跌幅提醒
+    dips = state.get("dips", {})
+    rules = parse_dip_rules(os.environ.get("DIP_ALERTS", ""))
+    targets = {a["symbol"]: a for a in held}
+    own = lambda sym: next((a for k, a in targets.items() if k in (sym, sym + "O")), None)
+    for sym, _ in rules:
+        if sym != "*" and not own(sym):      # 門檻可以設在沒列入持股的股票上
+            try:
+                a = analysis.analyze(sym)
+                targets[a["symbol"]] = a
+            except Exception as e:
+                print(sym, "失敗：", e)
+    specific = {own(sym)["symbol"] for sym, _ in rules if sym != "*" and own(sym)}
+    for sym, level in rules:
+        group = [a for a in held if a["symbol"] not in specific] if sym == "*" else [own(sym)] if own(sym) else []
+        for a in group:
+            if a.get("drawdown") is None:
+                continue
+            key = f"{a['symbol']}@{level:.2f}"
+            due, dips[key] = dip_due(a["drawdown"], level, dips.get(key, False))
+            if not due:
+                continue
+            text = f"目前 {a['price']:,.2f}，距一年高點 −{a['drawdown'] * 100:.0f}%，達到你設定的 {level * 100:.0f}% 門檻。"
+            stats = backtest.dip_stats(a["symbol"])
+            five = next((r for r in (stats or {}).get("rows", []) if r["years"] == 5 and r.get("days")), None)
+            if five:
+                text += (f"\n歷史上類似跌幅時買進，5 年後上漲機率 {five['up'] * 100:.0f}%、年化中位數 {five['cagr'] * 100:+.1f}%"
+                         f"（發生過 {five['episodes']} 次；過去的統計，不是預測）。")
+            push(topic, f"{show(a)} 跌到你設定的 {level * 100:.0f}%", text + "\n回升後會重置，下次再跌到才會再通知。",
+                 "chart_with_downwards_trend", 4, os.environ.get("DIGEST_URL") or url)
+            print("已通知跌幅", a["symbol"], f"{level:.0%}")
+
     # AI 泡沫警示：等級改變就通知（含回到正常）
     try:
         ai = analysis.ai_watch()
@@ -177,7 +233,7 @@ def main():
         print("已通知", sym, label, action)
 
     with open(STATE_FILE, "w", encoding="utf-8") as f:
-        json.dump({"actions": actions, "notified": notified, "ai_level": state_ai, "digest": state.get("digest"),
+        json.dump({"actions": actions, "notified": notified, "ai_level": state_ai, "digest": state.get("digest"), "dips": dips,
                    "problem_day": state.get("problem_day"), "updated": now.isoformat()}, f, ensure_ascii=False)
     print(f"檢查完成：{len(actions)} 項建議，通知 {len(alerts)} 則")
 

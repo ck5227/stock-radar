@@ -85,6 +85,7 @@ h2{font-size:16px;margin:22px 0 10px}
   <div class="bar">
     <input id="hq" placeholder="輸入持股代號，例如 0050 VOO 2330（可一次多檔）" autocomplete="off">
     <button id="hadd" class="go">加入</button>
+    <button id="hshare" title="在另一台裝置打開這個連結，就會帶入同一份清單">複製同步連結</button>
   </div>
   <p class="note" id="hmsg"></p>
   <div class="panel" id="hlist"></div>
@@ -103,7 +104,7 @@ h2{font-size:16px;margin:22px 0 10px}
   <div class="note">
     <p><b>長線</b>（約半年到一年）同時看趨勢與公司體質；大盤轉空頭時，所有買進會降為「觀察」。<b>超長線</b>（5 年以上）不看均線與大盤，只看公司體質與買進價格：安全邊際 25% 以上為「強力買進」，股價不高於內在價值 1.5 倍可「買進」。</p>
     <p>掃描範圍是台股約 100 檔大型股與美股 S&amp;P 500，只列出趨勢樣板 8/8 且公司品質 80 分以上的股票。<b>估值</b>是與推估內在價值的差距，正值代表比內在價值便宜。免費資料只有約 4–5 年財報，買進前請自行確認公司的長期競爭力。</p>
-    <p><b>我的持股</b>清單只存在你這台裝置的瀏覽器裡，不會上傳。常見的股票與 ETF 每個交易日收盤後會預先算好，打開就能看；其他股票會向即時服務查詢，服務休眠時第一次約需 1 分鐘。「歷史上跌到這裡買進」是過去的統計，不是預測。</p>
+    <p><b>我的持股</b>清單只存在你這台裝置的瀏覽器裡，不會上傳。要在另一台裝置使用，按「複製同步連結」再到那台裝置打開。常見的股票與 ETF 每個交易日收盤後會預先算好，打開就能看；其他股票會向即時服務查詢，服務休眠時第一次約需 1 分鐘。「歷史上跌到這裡買進」是過去的統計，不是預測。</p>
     <p>本頁由程式自動產生，僅供個人追蹤參考，不構成投資建議。</p>
   </div>
 </div>
@@ -138,7 +139,7 @@ function dipBox(d) {
 }
 
 // ---------- 我的持股
-const norm = s => { s = s.trim().toUpperCase().replace(/^BRK[.-]?B$/, "BRK-B"); return /^\d{4,6}[A-Z]?$/.test(s) ? s + ".TW" : s; };
+const norm = s => { s = s.trim().toUpperCase().replace(/^BRK[.-]?([AB])$/, "BRK-$1"); return /^\d{4,6}[A-Z]?$/.test(s) ? s + ".TW" : s; };
 const find = s => snap[s] || snap[s + "O"] || live[s] || live[s + "O"];
 const saveMine = () => { try { localStorage.setItem("srHoldings", JSON.stringify(mine)); } catch (e) {} };
 function renderMine() {
@@ -186,6 +187,21 @@ function addMine() {
   mine = [...mine, ...fresh]; saveMine(); renderMine(); fetchMissing();
 }
 $("#hadd").onclick = addMine;
+// 同步連結：清單放在網址 # 後面，瀏覽器不會把這一段傳給伺服器
+$("#hshare").onclick = async () => {
+  if (!mine.length) { $("#hmsg").textContent = "還沒有持股可以分享"; return; }
+  const url = location.origin + location.pathname + "#h=" + mine.map(s => s.replace(/\.TWO?$/, "")).join(",");
+  try { await navigator.clipboard.writeText(url); $("#hmsg").textContent = "已複製連結。在另一台裝置打開它，就會帶入這份清單；拿到連結的人都看得到清單。"; }
+  catch (e) { $("#hmsg").textContent = "請手動複製：" + url; }
+};
+function importLink() {
+  const m = location.hash.match(/^#h=([A-Za-z0-9.,-]{1,600})$/);
+  if (!m) return;
+  history.replaceState(null, "", location.pathname);
+  const add = [...new Set(m[1].split(",").filter(Boolean).map(norm))].filter(s => !mine.includes(s) && !mine.includes(s + "O")).slice(0, 60);
+  if (add.length && confirm(`把連結裡的 ${add.length} 檔加入這台裝置的持股清單？\n${add.map(s => s.replace(/\.TW$/, "")).join("、")}`)) { mine = [...mine, ...add]; saveMine(); }
+}
+importLink();
 $("#hq").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) addMine(); };
 
 function render() {
