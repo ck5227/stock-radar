@@ -4,8 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>選股雷達・長期持股追蹤</title>
-<meta name="description" content="每個交易日收盤後自動掃描台股大型股與美股 S&P 500，結合 Minervini 趨勢與 Buffett 價值，追蹤長線與超長線買點。">
+<meta name="description" content="追蹤台股與美股持股的長期狀態：每個交易日收盤後更新，顯示持有 5 年以上的判斷、離一年高點的跌幅、殖利率，以及歷史上類似跌幅買進的結果。">
 <link rel="canonical" href="https://stock.tox.tw/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="選股雷達">
+<meta property="og:title" content="選股雷達・長期持股追蹤">
+<meta property="og:description" content="追蹤台股與美股持股的長期狀態：每個交易日收盤後更新，顯示持有 5 年以上的判斷、離一年高點的跌幅、殖利率，以及歷史上類似跌幅買進的結果。">
+<meta property="og:url" content="https://stock.tox.tw/">
+<meta property="og:locale" content="zh_TW">
 <script>try{var t=localStorage.getItem("srTheme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{
@@ -70,7 +76,7 @@ h2{font-size:16px;margin:22px 0 10px}
 /* ================= 黑白灰主題 =================
    只用墨色與灰階：暖白底、白色卡片、細線與柔和陰影。需要留意的狀態用實心標籤，其餘用淺灰。
    預設跟隨系統的淺色／深色，右上角的按鈕可以固定其中一種（存在 localStorage 的 srTheme）。 */
-:root{--bg:#f6f6f3;--panel:#fff;--ink:#1c1c1e;--muted:#6e6e73;--line:#e6e6e2;--soft:#f2f2ee;--chip:#eeeeea;--shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.05);--up:#1c1c1e;--down:#1c1c1e;--accent:#1c1c1e;--accent-soft:#f2f2ee;--pass:#1c1c1e;--fail:#1c1c1e;--na:#c4c4c0;--strong:#1c1c1e;--buy:#1c1c1e;--watch:#6e6e73;--avoid:#6e6e73;--sell:#1c1c1e;--trim:#1c1c1e;--hold:#6e6e73;--add:#1c1c1e}
+:root{--bg:#f6f6f3;--panel:#fff;--ink:#1c1c1e;--muted:#636368;--line:#e6e6e2;--soft:#f2f2ee;--chip:#eeeeea;--shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.05);--up:#1c1c1e;--down:#1c1c1e;--accent:#1c1c1e;--accent-soft:#f2f2ee;--pass:#1c1c1e;--fail:#1c1c1e;--na:#c4c4c0;--strong:#1c1c1e;--buy:#1c1c1e;--watch:#636368;--avoid:#636368;--sell:#1c1c1e;--trim:#1c1c1e;--hold:#636368;--add:#1c1c1e}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1d1d1f;--panel:#262628;--ink:#f3f3f4;--muted:#a3a3a8;--line:#38383b;--soft:#2e2e31;--chip:#353538;--shadow:0 1px 2px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.22);--up:#f3f3f4;--down:#f3f3f4;--accent:#f3f3f4;--accent-soft:#2e2e31;--pass:#f3f3f4;--fail:#f3f3f4;--na:#5c5c60;--strong:#f3f3f4;--buy:#f3f3f4;--watch:#a3a3a8;--avoid:#a3a3a8;--sell:#f3f3f4;--trim:#f3f3f4;--hold:#a3a3a8;--add:#f3f3f4}}
 :root[data-theme="dark"]{--bg:#1d1d1f;--panel:#262628;--ink:#f3f3f4;--muted:#a3a3a8;--line:#38383b;--soft:#2e2e31;--chip:#353538;--shadow:0 1px 2px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.22);--up:#f3f3f4;--down:#f3f3f4;--accent:#f3f3f4;--accent-soft:#2e2e31;--pass:#f3f3f4;--fail:#f3f3f4;--na:#5c5c60;--strong:#f3f3f4;--buy:#f3f3f4;--watch:#a3a3a8;--avoid:#a3a3a8;--sell:#f3f3f4;--trim:#f3f3f4;--hold:#a3a3a8;--add:#f3f3f4}
 body{background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:.01em}
@@ -121,7 +127,7 @@ tbody tr:last-child td{border-bottom:0}
 
   <h2>我的持股</h2>
   <div class="bar">
-    <input id="hq" placeholder="輸入持股代號，例如 0050 VOO 2330（可一次多檔）" autocomplete="off">
+    <input id="hq" aria-label="加入持股的股票代號" placeholder="輸入持股代號，例如 0050 VOO 2330（可一次多檔）" autocomplete="off">
     <button id="hadd" class="go">加入</button>
     <button id="hshare" title="在另一台裝置打開這個連結，就會帶入同一份清單">複製同步連結</button>
   </div>
@@ -134,7 +140,7 @@ tbody tr:last-child td{border-bottom:0}
   <div class="bar">
     <button data-f="buy" class="on">只看買進</button>
     <button data-f="all">全部</button>
-    <input id="q" type="search" placeholder="搜尋代號或公司名稱">
+    <input id="q" aria-label="搜尋全市場掃描結果" type="search" placeholder="搜尋代號或公司名稱">
   </div>
 
   <div class="panel scroll"><table id="tbl"></table></div>
@@ -184,7 +190,7 @@ function renderMine() {
   if (!mine.length) { $("#hlist").innerHTML = `<div class="empty">還沒有持股。在上方輸入代號，清單只會存在這台裝置的瀏覽器裡。</div>`; return; }
   const key = view === "long" ? "hold_long" : "hold_ultra";
   $("#hlist").innerHTML = mine.map(s => {
-    const r = find(s), x = `<button class="x" data-rm="${esc(s)}" title="移除">✕</button>`;
+    const r = find(s), x = `<button class="x" aria-label="移除 ${esc(s)}" data-rm="${esc(s)}" title="移除">✕</button>`;
     if (!r) return `<div class="hold"><div><span class="sym">${esc(s)}</span></div><div class="px">–</div><div>${snapReady ? "查詢中…" : "載入中…"}</div>${x}</div>`;
     if (r.error) return `<div class="hold"><div><span class="sym">${esc(s)}</span></div><div class="px">–</div><div class="err">${esc(r.error)}</div>${x}</div>`;
     const a = r[key], dd = r.drawdown == null ? "–" : r.drawdown < 0.005 ? "接近高點" : "−" + Math.round(r.drawdown * 100) + "%";

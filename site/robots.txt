@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://stock.tox.tw/sitemap.xml
