@@ -24,6 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 import yfinance as yf
 
 import analysis
+import backtest
 
 SP500_CSV = "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv"
 # 台股：台灣 50、中型 100 的主要成分股與熱門電子股
@@ -134,6 +135,8 @@ def main(out):
         json.dump(result, f, ensure_ascii=False, indent=1)
     with ThreadPoolExecutor(6) as pool:
         snap = [a for a in pool.map(one, SNAPSHOT) if a]
+        for a, dip in zip(snap, pool.map(lambda a: backtest.dip_stats(a["symbol"]), snap)):
+            a["dip"] = dip
     with open(os.path.join(os.path.dirname(os.path.abspath(out)), "snapshot.json"), "w", encoding="utf-8") as f:
         json.dump({"generated_at": result["generated_at"], "rows": snap}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"快照：{len(snap)}/{len(SNAPSHOT)} 檔")

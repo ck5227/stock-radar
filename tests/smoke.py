@@ -16,6 +16,7 @@ sys.path.insert(0, ROOT)
 import pandas as pd  # noqa: E402
 import analysis  # noqa: E402
 import app  # noqa: E402
+import backtest  # noqa: E402
 
 BUY, HOLD = {"強力買進", "買進", "觀察", "避開"}, {"賣出", "減碼", "續抱", "加碼"}
 
@@ -77,6 +78,37 @@ def test_missing_days():
     check(pd.isna(analysis.fill_last_bar(h, meta)["Close"].iloc[-1]), "不是同一天的報價不應使用")
 
 
+def test_dip_table():
+    days = pd.bdate_range("2010-01-01", periods=252 * 12)
+    wave = [100 * (1.0004 ** i) * (0.75 if i % 756 > 630 else 1.0) for i in range(len(days))]   # 每三年有半年跌 25%
+    d = backtest.dip_table(pd.Series(wave, index=days))
+    check(d and 0.18 < d["drawdown"] < 0.26, f"目前跌幅應在 18–26%（{d and d['drawdown']}）")
+    one = d["rows"][0]
+    check(one["years"] == 1 and one["episodes"] >= 3 and one["up"] == 1.0, f"低點買進一年後應全部上漲 {one}")
+    check(one["cagr"] > one["base_cagr"], "低點買進的報酬應高於任何一天買進")
+    check(backtest.dip_table(pd.Series(wave[:300], index=days[:300])) is None, "資料太短不應給統計")
+
+
+def test_repair_unadjusted():
+    days = pd.bdate_range("2020-01-01", periods=300)
+    px = [400.0] * 100 + [100.0] * 200          # 前 100 天沒有套用 1 拆 4
+    h = pd.DataFrame({k: px for k in ("Open", "High", "Low", "Close")}, index=days)
+    h["Volume"], h["Stock Splits"] = 1000.0, 0.0
+    h.loc[days[250], "Stock Splits"] = 4.0     # 分割記錄在別的日期
+    fixed = analysis.repair_unadjusted(h)
+    check(fixed["Close"].iloc[0] == 100.0 and fixed["Volume"].iloc[0] == 4000.0, "未調整的分割應被修復")
+    h2 = h.copy(); h2["Stock Splits"] = 0.0
+    check(analysis.repair_unadjusted(h2)["Close"].iloc[0] == 400.0, "沒有分割紀錄時，真實的大跌不應被改動")
+
+
+def test_digest_week():
+    import alerts
+    import datetime as dt
+    check(alerts.last_saturday(dt.date(2026, 12, 26)) == dt.date(2026, 12, 26), "週六當天")
+    check(alerts.last_saturday(dt.date(2026, 12, 28)) == dt.date(2026, 12, 26), "週一補發上週六那一期")
+    check(alerts.last_saturday(dt.date(2026, 12, 25)) == dt.date(2026, 12, 19), "週五還是上一期")
+
+
 def test_insurer_paper_loss():
     b = analysis.buffett(fund(sector="Financial Services", industry="Insurance - Diversified", roe=.1, pb=1.6,
                               net_income=[-22.0, 96.0, 89.0, 67.0]), 500)
@@ -84,17 +116,18 @@ def test_insurer_paper_loss():
 
 
 def test_page_script():
-    html = open(os.path.join(ROOT, "static", "index.html"), encoding="utf-8").read()
-    js = re.findall(r"<script>(.*?)</script>", html, re.S)[-1]
-    ids = set(re.findall(r'\$\("#([A-Za-z]+)"\)', js))
-    missing = [i for i in ids if f'id="{i}"' not in html]
-    check(not missing, f"網頁缺少元件 {missing}")
-    if shutil.which("node"):
-        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
-            f.write(js)
-        r = subprocess.run(["node", "--check", f.name], capture_output=True, text=True, encoding="utf-8")
-        os.unlink(f.name)
-        check(r.returncode == 0, "網頁程式語法錯誤：" + (r.stderr or "")[:300])
+    for page in (("static", "index.html"), ("site", "index.html")):   # 主網站與 stock.tox.tw 靜態頁
+        html = open(os.path.join(ROOT, *page), encoding="utf-8").read()
+        js = re.findall(r"<script>(.*?)</script>", html, re.S)[-1]
+        ids = set(re.findall(r'\$\("#([A-Za-z]+)"\)', js))
+        missing = [i for i in ids if f'id="{i}"' not in html]
+        check(not missing, f"{page[0]} 網頁缺少元件 {missing}")
+        if shutil.which("node"):
+            with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+                f.write(js)
+            r = subprocess.run(["node", "--check", f.name], capture_output=True, text=True, encoding="utf-8")
+            os.unlink(f.name)
+            check(r.returncode == 0, f"{page[0]} 網頁程式語法錯誤：" + (r.stderr or "")[:300])
 
 
 def test_pages():

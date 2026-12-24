@@ -79,6 +79,24 @@ def yf_retry(fn, tries=4):
             time.sleep(0.3 * (i + 1))
 
 
+def repair_unadjusted(h):
+    """Yahoo 有時只對一部分歷史套用股票分割（例如 0050 在 2014 年以前沒有除以 4），
+    會出現一天「跌 75%」的假缺口。缺口比例剛好等於該股票做過的分割比例時，把更早的價格補上調整。"""
+    if "Stock Splits" not in h:
+        return h
+    ratios = sorted({float(k) for k in h["Stock Splits"] if k and k > 1.5})
+    step = h["Close"] / h["Close"].shift(1)
+    h = h.copy()
+    for t in step.index[(step < 0.6)]:
+        k = next((k for k in ratios if abs(step[t] * k - 1) < 0.04), None)
+        if k and not h["Stock Splits"].get(t):
+            old = h.index < t
+            for col in ("Open", "High", "Low", "Close"):
+                h[col] = h[col].astype(float).where(~old, h[col] / k)
+            h["Volume"] = h["Volume"].astype(float).where(~old, h["Volume"] * k)
+    return h
+
+
 def annual_dividend(div):
     """近一年配息總額。用「最近 N 次」而不是「最近 365 天」：除息日每年差幾天，照天數算會漏掉一次。"""
     paid = div[div > 0]

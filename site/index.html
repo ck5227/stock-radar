@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>選股雷達・長線追蹤</title>
+<title>選股雷達・長期持股追蹤</title>
 <meta name="description" content="每個交易日收盤後自動掃描台股大型股與美股 S&P 500，結合 Minervini 趨勢與 Buffett 價值，追蹤長線與超長線買點。">
 <link rel="canonical" href="https://stock.tox.tw/">
 <style>
@@ -49,6 +49,19 @@ td.why{white-space:normal;color:var(--muted);font-size:12px;min-width:180px;text
 .pos{color:var(--up)}.neg{color:var(--down)}
 .cheap{color:var(--pass);font-weight:600}.dear{color:var(--muted)}
 .tier{font-size:11px;color:var(--muted);display:block;margin-top:2px}
+.a-賣出{background:var(--sell)}.a-減碼{background:var(--trim)}.a-續抱{background:var(--watch)}.a-加碼{background:var(--strong)}
+h2{font-size:16px;margin:22px 0 10px}
+.bar button.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.hold{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.hold:last-child{border-bottom:0}
+.hold .px{text-align:right;white-space:nowrap}
+.hold .x{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer;padding:2px 6px}
+.hold .x:hover{color:var(--sell)}
+.hold .more{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.hold .more b{color:var(--ink);font-weight:500}
+.dip{margin-top:6px}.dip summary{cursor:pointer;color:var(--accent)}
+.dip table{font-size:13px;margin-top:6px}.dip th,.dip td{padding:5px 8px}
+#hmsg:empty{display:none}
 .empty{text-align:center;color:var(--muted);padding:24px}
 .note{font-size:12px;color:var(--muted);line-height:1.7}
 .err{color:var(--sell)}
@@ -57,15 +70,26 @@ td.why{white-space:normal;color:var(--muted);font-size:12px;min-width:180px;text
 </head>
 <body>
 <div class="wrap">
-  <h1>選股雷達・長線追蹤</h1>
+  <h1>選股雷達・長期持股追蹤</h1>
   <p class="sub">Minervini 趨勢 × Buffett 價值｜每個交易日收盤後自動更新</p>
 
   <div class="panel"><div class="info" id="info">載入中…</div></div>
 
   <div class="bar" id="views">
-    <button data-v="long" class="on">長線（半年到一年）</button>
-    <button data-v="ultra">超長線（5 年以上）</button>
+    <span class="note">你打算持有多久？</span>
+    <button data-v="ultra">5 年以上</button>
+    <button data-v="long">半年到一年</button>
   </div>
+
+  <h2>我的持股</h2>
+  <div class="bar">
+    <input id="hq" placeholder="輸入持股代號，例如 0050 VOO 2330（可一次多檔）" autocomplete="off">
+    <button id="hadd" class="go">加入</button>
+  </div>
+  <p class="note" id="hmsg"></p>
+  <div class="panel" id="hlist"></div>
+
+  <h2>全市場掃描</h2>
   <div class="counts" id="counts"></div>
 
   <div class="bar">
@@ -79,6 +103,7 @@ td.why{white-space:normal;color:var(--muted);font-size:12px;min-width:180px;text
   <div class="note">
     <p><b>長線</b>（約半年到一年）同時看趨勢與公司體質；大盤轉空頭時，所有買進會降為「觀察」。<b>超長線</b>（5 年以上）不看均線與大盤，只看公司體質與買進價格：安全邊際 25% 以上為「強力買進」，股價不高於內在價值 1.5 倍可「買進」。</p>
     <p>掃描範圍是台股約 100 檔大型股與美股 S&amp;P 500，只列出趨勢樣板 8/8 且公司品質 80 分以上的股票。<b>估值</b>是與推估內在價值的差距，正值代表比內在價值便宜。免費資料只有約 4–5 年財報，買進前請自行確認公司的長期競爭力。</p>
+    <p><b>我的持股</b>清單只存在你這台裝置的瀏覽器裡，不會上傳。常見的股票與 ETF 每個交易日收盤後會預先算好，打開就能看；其他股票會向即時服務查詢，服務休眠時第一次約需 1 分鐘。「歷史上跌到這裡買進」是過去的統計，不是預測。</p>
     <p>本頁由程式自動產生，僅供個人追蹤參考，不構成投資建議。</p>
   </div>
 </div>
@@ -87,9 +112,11 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ORDER = {"強力買進": 0, "買進": 1, "觀察": 2, "避開": 3};
 const TIER = {A: "全部符合", B: "好公司偏貴", C: "差一項"};
-const HZ = {long: "長線", ultra: "超長線"};
-let data = null, view = "long", filter = "buy";
-try { view = localStorage.getItem("srView") || "long"; filter = localStorage.getItem("srFilter") || "buy"; } catch (e) {}
+const HZ = {long: "半年到一年", ultra: "5 年以上"};
+const API = location.hostname === "localhost" ? "http://localhost:5057" : "https://stock-radar-aaez.onrender.com";
+let data = null, view = "ultra", filter = "buy";
+let mine = [], snap = {}, live = {}, snapReady = false;   // 持股清單、收盤快照、即時查詢結果
+try { view = localStorage.getItem("srView2") || "ultra"; filter = localStorage.getItem("srFilter") || "buy"; mine = JSON.parse(localStorage.getItem("srHoldings") || "[]"); } catch (e) {}
 
 const fmt = (x, d = 2) => x == null ? "–" : Number(x).toLocaleString("zh-TW", {minimumFractionDigits: d, maximumFractionDigits: d});
 const pct = (x, d = 1) => x == null ? "–" : (x > 0 ? "+" : "") + (x * 100).toFixed(d) + "%";
@@ -97,7 +124,72 @@ const badge = a => a ? `<span class="badge a-${esc(a)}">${esc(a)}</span>` : "–
 const yahoo = s => "https://tw.stock.yahoo.com/quote/" + encodeURIComponent(s.replace(/\.TWO?$/, ""));
 const link = s => /\.TWO?$/.test(s) ? yahoo(s) : "https://finance.yahoo.com/quote/" + encodeURIComponent(s);
 
+// 歷史上跌到目前幅度時買進的結果（歷史統計，不是預測）
+function dipBox(d) {
+  if (!d || !d.rows.length) return "";
+  const p0 = x => x == null ? "–" : Math.round(x * 100) + "%", pc = x => x == null ? "–" : (x > 0 ? "+" : "") + (x * 100).toFixed(1) + "%";
+  const zone = d.low === 0 ? `離一年高點 ${p0(d.high)} 以內` : `從一年高點跌 ${p0(d.low)}–${p0(d.high)}`;
+  return `<details class="dip"><summary>歷史上${zone}時買進，後來怎麼樣？</summary>
+    <div class="scroll"><table><thead><tr><th class="l">持有</th><th>上漲機率</th><th>年化報酬中位數</th><th>最差的一次</th><th>發生過</th><th>對照：任何一天買進</th></tr></thead><tbody>` +
+    d.rows.map(x => x.days
+      ? `<tr><td class="l">${x.years} 年</td><td>${p0(x.up)}</td><td>${pc(x.cagr)}</td><td>${pc(x.worst)}</td><td>${x.episodes} 次</td><td>${p0(x.base_up)}・${pc(x.base_cagr)}</td></tr>`
+      : `<tr><td class="l">${x.years} 年</td><td colspan="5" class="l">還沒有從這個跌幅起算、滿 ${x.years} 年的紀錄</td></tr>`).join("") +
+    `</tbody></table></div><p class="note">資料自 ${d.since} 起，已含股息。「最差的一次」是持有期滿的總報酬。這是過去的統計，不是預測；發生次數少時參考價值有限，而且只涵蓋這段期間出現過的行情。</p></details>`;
+}
+
+// ---------- 我的持股
+const norm = s => { s = s.trim().toUpperCase().replace(/^BRK[.-]?B$/, "BRK-B"); return /^\d{4,6}[A-Z]?$/.test(s) ? s + ".TW" : s; };
+const find = s => snap[s] || snap[s + "O"] || live[s] || live[s + "O"];
+const saveMine = () => { try { localStorage.setItem("srHoldings", JSON.stringify(mine)); } catch (e) {} };
+function renderMine() {
+  if (!mine.length) { $("#hlist").innerHTML = `<div class="empty">還沒有持股。在上方輸入代號，清單只會存在這台裝置的瀏覽器裡。</div>`; return; }
+  const key = view === "long" ? "hold_long" : "hold_ultra";
+  $("#hlist").innerHTML = mine.map(s => {
+    const r = find(s), x = `<button class="x" data-rm="${esc(s)}" title="移除">✕</button>`;
+    if (!r) return `<div class="hold"><div><span class="sym">${esc(s)}</span></div><div class="px">–</div><div>${snapReady ? "查詢中…" : "載入中…"}</div>${x}</div>`;
+    if (r.error) return `<div class="hold"><div><span class="sym">${esc(s)}</span></div><div class="px">–</div><div class="err">${esc(r.error)}</div>${x}</div>`;
+    const a = r[key], dd = r.drawdown == null ? "–" : r.drawdown < 0.005 ? "接近高點" : "−" + Math.round(r.drawdown * 100) + "%";
+    return `<div class="hold">
+      <div><span class="sym"><a href="${link(r.symbol)}" target="_blank" rel="noopener">${esc(r.symbol)}</a></span><span class="nm">${esc(r.name)}</span></div>
+      <div class="px">${fmt(r.price)}<br><span class="${r.change > 0 ? "pos" : r.change < 0 ? "neg" : ""}" style="font-size:12px">${pct(r.change, 2)}</span></div>
+      <div>${badge(a.action)}</div>${x}
+      <div class="more">${a.reasons.map(esc).join("；")}<br>距一年高點 <b>${dd}</b>・近一年殖利率 <b>${r.dividend_yield ? (r.dividend_yield * 100).toFixed(2) + "%" : "–"}</b>・資料日 ${esc(r.date)}${dipBox(r.dip)}</div></div>`;
+  }).join("");
+  document.querySelectorAll("#hlist [data-rm]").forEach(b => b.onclick = () => { mine = mine.filter(s => s !== b.dataset.rm); saveMine(); renderMine(); });
+}
+// 快照裡沒有的股票，向即時服務查詢（服務休眠時第一次約需 1 分鐘）
+async function fetchMissing() {
+  const need = mine.filter(s => !find(s));
+  if (!snapReady || !need.length) return;
+  $("#hmsg").textContent = `正在查詢 ${need.join("、")}（即時服務休眠時約需 1 分鐘）…`;
+  try {
+    const res = await fetch(API + "/api/analyze", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({symbols: need, dip: true})}).then(r => r.json());
+    res.forEach((r, i) => {
+      if (r.error) { live[need[i]] = {error: "找不到這個代號"}; return; }
+      live[r.symbol] = r;
+      if (r.symbol !== need[i]) mine = mine.map(s => s === need[i] ? r.symbol : s).filter((s, j, all) => all.indexOf(s) === j);   // 例如上櫃股改為 .TWO
+    });
+    saveMine(); $("#hmsg").textContent = "";
+  } catch (e) {
+    need.forEach(s => live[s] = {error: "即時服務暫時連不上，稍後重新整理再試"});
+    $("#hmsg").textContent = "";
+  }
+  renderMine();
+}
+function addMine() {
+  const raw = $("#hq").value.split(/[\s,，、]+/).filter(Boolean).map(norm);
+  if (!raw.length) { $("#hmsg").textContent = "請先輸入股票代號"; return; }
+  const fresh = [...new Set(raw)].filter(s => !mine.includes(s) && !mine.includes(s + "O"));
+  $("#hq").value = "";
+  $("#hmsg").textContent = fresh.length ? "" : "這些代號已經在清單裡";
+  Object.keys(live).forEach(k => { if (live[k].error) delete live[k]; });
+  mine = [...mine, ...fresh]; saveMine(); renderMine(); fetchMissing();
+}
+$("#hadd").onclick = addMine;
+$("#hq").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) addMine(); };
+
 function render() {
+  renderMine();
   document.querySelectorAll("#views button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
   document.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("on", b.dataset.f === filter));
   if (!data) return;
@@ -125,7 +217,7 @@ function render() {
     : `<tbody><tr><td class="empty">${filter === "buy" ? `今天沒有${HZ[view]}買進的股票，按「全部」看觀察名單` : "沒有符合的股票"}</td></tr></tbody>`;
 }
 
-document.querySelectorAll("#views button").forEach(b => b.onclick = () => { view = b.dataset.v; try { localStorage.setItem("srView", view); } catch (e) {} render(); });
+document.querySelectorAll("#views button").forEach(b => b.onclick = () => { view = b.dataset.v; try { localStorage.setItem("srView2", view); } catch (e) {} render(); });
 document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; try { localStorage.setItem("srFilter", filter); } catch (e) {} render(); });
 $("#q").oninput = render;
 
@@ -139,6 +231,10 @@ fetch("result.json?t=" + Date.now()).then(r => { if (!r.ok) throw new Error(r.st
     (ai ? `<span>AI 泡沫警示 <span class="badge m-${esc(ai)}">${esc(ai)}</span></span>` : "");
   render();
 }).catch(e => { $("#info").innerHTML = `<span class="err">讀不到掃描結果（${esc(e.message)}），請稍後再試。</span>`; });
+fetch("snapshot.json?t=" + Date.now()).then(r => r.ok ? r.json() : {rows: []}).catch(() => ({rows: []})).then(d => {
+  snap = Object.fromEntries(d.rows.map(r => [r.symbol, r])); snapReady = true;
+  renderMine(); fetchMissing();
+});
 render();
 </script>
 </body>

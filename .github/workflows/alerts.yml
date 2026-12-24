@@ -11,6 +11,7 @@ on:
   schedule:
     - cron: "*/30 1-5 * * 1-5"    # 台股盤中（台北 09:00–13:30）
     - cron: "*/30 13-21 * * 1-5"  # 美股盤中（台北 21:30–05:00，涵蓋夏令與冬令時間）
+    - cron: "7 1,5,9 * * 6"       # 週六：每週摘要（排多個時段，GitHub 略過其中幾次也沒關係）
   workflow_dispatch:              # 也可以在 Actions 頁面手動執行
 
 concurrency:
@@ -42,6 +43,14 @@ jobs:
           WATCHLIST: ${{ secrets.WATCHLIST }}
           STYLE: ${{ secrets.STYLE }}
           SITE_URL: https://stock-radar-aaez.onrender.com
+          DIGEST_URL: https://stock.tox.tw/
+      - name: Notify on failure
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          [ -z "$NTFY_TOPIC" ] || curl -fsS https://ntfy.sh -H "Content-Type: application/json" -o /dev/null \
+            -d "{\"topic\":\"$NTFY_TOPIC\",\"title\":\"選股雷達排程失敗\",\"message\":\"持股檢查執行失敗，可以請 Claude 幫忙檢查。\",\"tags\":[\"hammer_and_wrench\"],\"priority\":3,\"click\":\"https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
       - name: Save state
         if: always()
         uses: actions/cache/save@v4

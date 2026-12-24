@@ -43,3 +43,10 @@ jobs:
           git add -A
           git commit -q -m "scan $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" scan-data
+      - name: Notify on failure
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          [ -z "$NTFY_TOPIC" ] || curl -fsS https://ntfy.sh -H "Content-Type: application/json" -o /dev/null \
+            -d "{\"topic\":\"$NTFY_TOPIC\",\"title\":\"選股雷達排程失敗\",\"message\":\"每日掃描執行失敗，可以請 Claude 幫忙檢查。\",\"tags\":[\"hammer_and_wrench\"],\"priority\":3,\"click\":\"https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"

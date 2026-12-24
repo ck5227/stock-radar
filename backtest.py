@@ -27,6 +27,7 @@ def long_history(sym):
         h = analysis.yf_retry(lambda: yf.Ticker(sym).history(period="15y", auto_adjust=True))
         if h is None or h.empty or len(h) < 300:
             raise ValueError(f"{sym} 歷史資料不足")
+        h = analysis.repair_unadjusted(h)
         h = h[["Open", "High", "Low", "Close", "Volume"]].dropna()
         h.index = h.index.tz_localize(None)
         return h
@@ -195,3 +196,47 @@ def rolling_hold(symbols, years, pool):
         "summary": {"stocks": len(ok), "win_rate": avg("win_rate"), "beat_index": avg("beat_index"),
                     "median_cagr": avg("median_cagr"), "avg_worst": avg("worst"), "avg_max_drawdown": avg("max_drawdown")},
     }
+
+
+# ---------------------------------------------------------------- 跌到這裡買，歷史上結果如何
+
+def dip_table(c, horizons=(1, 3, 5), band=0.05):
+    """c：還原股息後的收盤價。找出歷史上「距一年高點的跌幅」和現在差不多（±5 個百分點）的日子，
+    統計那時買進、持有 1／3／5 年的結果，並和「任何一天買進」比較。這是歷史統計，不是預測。"""
+    c = c.dropna()
+    if len(c) < 252 * 3:
+        return None
+    dd = 1 - c / c.rolling(252, min_periods=120).max()
+    now = float(dd.iloc[-1])
+    low, high = (0.0, band) if now < band else (now - band, now + band)
+    zone = (dd >= low) & (dd <= high)
+    rows = []
+    for y in horizons:
+        f = c.shift(-y * 252) / c - 1
+        base, sel = f.dropna(), f[zone].dropna()
+        if len(base) < 252:
+            continue        # 上市時間不夠長，沒有這個期間的資料
+        pos = [c.index.get_loc(i) for i in sel.index]
+        row = {"years": y, "days": len(sel),
+               "episodes": (1 + sum(b - a > 63 for a, b in zip(pos, pos[1:]))) if pos else 0,   # 相隔 3 個月以上算不同次
+               "base_up": analysis.num((base > 0).mean()),
+               "base_cagr": analysis.num((1 + base.median()) ** (1 / y) - 1)}
+        if len(sel):
+            row.update(up=analysis.num((sel > 0).mean()), cagr=analysis.num((1 + sel.median()) ** (1 / y) - 1),
+                       worst=analysis.num(sel.min()), best=analysis.num(sel.max()))
+        rows.append(row)
+    return {"drawdown": analysis.num(now), "low": analysis.num(low), "high": analysis.num(high),
+            "since": c.index[0].strftime("%Y-%m"), "years": round(len(c) / 252, 1), "rows": rows} if rows else None
+
+
+def dip_stats(sym):
+    def fetch():
+        sym2, _ = analysis.resolve(sym)
+        h = analysis.yf_retry(lambda: yf.Ticker(sym2).history(period="max", auto_adjust=True))
+        c = analysis.repair_unadjusted(h)["Close"].dropna()
+        c.index = c.index.tz_localize(None)
+        return dip_table(c)
+    try:
+        return analysis._cached(("dip", sym), 12 * 3600, fetch)
+    except Exception:
+        return None

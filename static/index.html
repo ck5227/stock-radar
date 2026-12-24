@@ -114,6 +114,7 @@ button:disabled{opacity:.6;cursor:wait}
 .tier-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .tier-h b{font-size:15px}
 .failed{font-size:12px;color:var(--muted);white-space:normal;min-width:160px;text-align:left}
+.dip{margin:0 0 12px}.dip table{margin-top:6px;font-size:13px}.dip th,.dip td{padding:6px 8px}
 .empty,.loading{padding:40px;text-align:center;color:var(--muted)}
 .err{color:var(--fail);font-size:12px}
 dialog{border:0;border-radius:12px;padding:0;width:min(960px,96vw);max-height:92vh;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
@@ -251,6 +252,8 @@ h3{font-size:14px;margin:14px 0 6px}
       <p><b>大盤空頭訊號真正的作用是降低大跌的傷害，不是提高報酬。</b>1990 年以來，S&amp;P 500「一直持有」年化 8.5%、最大跌幅 −57%；「空頭時空手」年化 6.3%、最大跌幅 −28%。台股 1998 年以來兩者年化都是 6.0%，最大跌幅 −66% 對 −34%。也就是用較低或相同的報酬，換來大約一半的最大跌幅；但訊號常在低點附近出現，賣掉後容易錯過反彈。</p>
       <p><b>AI 泡沫警示</b>在近 11 年沒有預測力：「危險」等級出現後 12 個月，費城半導體指數反而有 98% 的機率上漲。這段期間沒有發生像 2000 年那樣的長期崩跌，所以它只能當作「目前跌得多深」的提醒。</p>
       <p class="note">限制：樣本是今天還存在的公司，且這段期間以多頭為主；基本面（Buffett）部分沒有歷史財報，無法驗證。過去的結果不代表未來。</p>
+      <h3>歷史上跌到這裡買進的結果</h3>
+      <p>點進個股可以看到：過去股價從一年高點跌到和現在差不多的幅度（上下 5 個百分點）時買進，持有 1、3、5 年後的上漲機率、年化報酬中位數與最差的一次，並和「任何一天買進」對照。這是過去的統計，不是預測；相隔 3 個月以上才算不同的一次，次數少時參考價值有限。</p>
       <h3>資料與估值方式</h3>
       <ul>
         <li><b>台股</b>的本益比、股價淨值比採用證交所、櫃買中心每日公布的官方數字，ROE 由兩者推算（股價淨值比 ÷ 本益比）。</li>
@@ -458,6 +461,19 @@ $("#preset").onchange = e => {
   addSymbols("watchlist", list, $("#watchMsg"), $("#addWatchBtn"));
 };
 
+// 歷史上跌到目前幅度時買進的結果（歷史統計，不是預測）
+function dipBox(d) {
+  if (!d || !d.rows.length) return "";
+  const p0 = x => x == null ? "–" : Math.round(x * 100) + "%", pc = x => x == null ? "–" : (x > 0 ? "+" : "") + (x * 100).toFixed(1) + "%";
+  const zone = d.low === 0 ? `離一年高點 ${p0(d.high)} 以內` : `從一年高點跌 ${p0(d.low)}–${p0(d.high)}`;
+  return `<details class="dip"><summary>歷史上${zone}時買進，後來怎麼樣？</summary>
+    <div class="scroll"><table><thead><tr><th class="l">持有</th><th>上漲機率</th><th>年化報酬中位數</th><th>最差的一次</th><th>發生過</th><th>對照：任何一天買進</th></tr></thead><tbody>` +
+    d.rows.map(x => x.days
+      ? `<tr><td class="l">${x.years} 年</td><td>${p0(x.up)}</td><td>${pc(x.cagr)}</td><td>${pc(x.worst)}</td><td>${x.episodes} 次</td><td>${p0(x.base_up)}・${pc(x.base_cagr)}</td></tr>`
+      : `<tr><td class="l">${x.years} 年</td><td colspan="5" class="l">還沒有從這個跌幅起算、滿 ${x.years} 年的紀錄</td></tr>`).join("") +
+    `</tbody></table></div><p class="note">資料自 ${d.since} 起，已含股息。「最差的一次」是持有期滿的總報酬。這是過去的統計，不是預測；發生次數少時參考價值有限，而且只涵蓋這段期間出現過的行情。</p></details>`;
+}
+
 // ---------- 個股詳情
 const checklist = items => `<ul class="chk">${items.map(c => `<li><span class="${c.pass===true?"ok":c.pass===false?"no":"na"}">${esc(c.label)}</span><span class="muted">${esc(c.value ?? "")}</span></li>`).join("")}</ul>`;
 async function openDetail(sym) {
@@ -475,6 +491,7 @@ async function openDetail(sym) {
         <details style="margin:0 0 12px"><summary>看其他持有期間</summary><p class="viewnote muted">${VIEW_NOTE.short}</p>${VIEWS.filter(v => v !== state.view).map(v => `<div class="verdict">${box(v)}</div>`).join("")}</details>`;
     })()}
     <p class="muted" style="font-size:13px;margin:0 0 8px">距 52 週高點 ${dd(r)}・近一年殖利率 ${r.dividend_yield ? pct(r.dividend_yield, 2) : "–"}</p>
+    ${dipBox(r.dip)}
     <div style="height:280px"><canvas id="cv"></canvas></div>
     <details><summary>查看詳細條件</summary>
       <div class="grid2">

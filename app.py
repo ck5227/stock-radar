@@ -75,9 +75,23 @@ def defaults():
     return jsonify(data)
 
 
+@app.after_request
+def allow_static_site(resp):
+    # stock.tox.tw（GitHub Pages 靜態網站）會跨網域讀取這裡的公開資料；沒有登入或 cookie，所以開放讀取
+    if request.path.startswith("/api/"):
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    return resp
+
+
 @app.post("/api/analyze")
 def analyze_many():
-    results = list(_pool.map(safe_analyze, clean_symbols((request.json or {}).get("symbols", []))))
+    body = request.json or {}
+    results = list(_pool.map(safe_analyze, clean_symbols(body.get("symbols", []))))
+    if body.get("dip"):
+        for r in results:
+            if "error" not in r:
+                r["dip"] = backtest.dip_stats(r["symbol"])
     # 清單內的 RS 百分位排名（1~99）
     ok = [r for r in results if "error" not in r]
     ranked = sorted(ok, key=lambda r: r["minervini"]["stock_perf"] or 0)
@@ -173,7 +187,7 @@ def rolling():
 @app.get("/api/stock/<sym>")
 def stock(sym):
     try:
-        return jsonify({**analysis.analyze(sym), "chart": analysis.chart_data(sym)})
+        return jsonify({**analysis.analyze(sym), "chart": analysis.chart_data(sym), "dip": backtest.dip_stats(sym)})
     except Exception as e:
         return jsonify({"error": str(e)}), 404
 
