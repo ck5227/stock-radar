@@ -109,6 +109,12 @@ tbody tr:last-child td{border-bottom:0}
 .cheap{color:var(--ink);font-weight:600}
 .dip summary{color:var(--ink)}
 @media (max-width:640px){.wrap{padding:20px 14px 40px}.theme{top:18px;right:14px}.panel{padding:4px 14px}.counts{gap:8px}.count{padding:10px}.count .n{font-size:20px}}
+/* 一點紅：只用在品牌標記、目前分頁，以及需要留意的狀態；正面的狀態維持墨色 */
+:root{--red:#c23b2e;--on-red:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--red:#e8695b;--on-red:#1d1d1f}}
+:root[data-theme="dark"]{--red:#e8695b;--on-red:#1d1d1f}
+h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:10px;vertical-align:.14em}
+.a-賣出,.a-減碼,.m-空頭,.m-危險,.m-警戒,.s-明顯轉弱{background:var(--red);color:var(--on-red)}
 </style>
 </head>
 <body>
