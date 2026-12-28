@@ -143,6 +143,7 @@ h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50
   <h2>全市場掃描</h2>
   <div class="counts" id="counts"></div>
 
+  <div class="bar" id="tiers"></div>
   <div class="bar">
     <button data-f="buy" class="on">只看買進</button>
     <button data-f="all">全部</button>
@@ -162,7 +163,9 @@ h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ORDER = {"強力買進": 0, "買進": 1, "觀察": 2, "避開": 3};
-const TIER = {A: "全部符合", B: "好公司偏貴", C: "差一項"};
+const TIER = {A: "全部符合", B: "只差估值", C: "差一項"};
+const TIER_NOTE = {A: "趨勢樣板 8/8，基本面檢核全部通過，股價也低於內在價值", B: "趨勢與公司品質都通過，只有股價高於內在價值", C: "趨勢 8/8，公司品質只有一項沒過"};
+let tier = "";   // 目前選的分類；空字串代表不限
 const HZ = {long: "半年到一年", ultra: "5 年以上"};
 const API = location.hostname === "localhost" ? "http://localhost:5057" : "https://stock-radar-aaez.onrender.com";
 let data = null, view = "ultra", filter = "buy";
@@ -278,6 +281,12 @@ function render() {
 
   const q = $("#q").value.trim().toLowerCase();
   let list = rows.filter(r => !q || r.symbol.toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q));
+  // 分類按鈕：把「全部符合」放在最前面並標出檔數，0 檔時也看得到
+  $("#tiers").innerHTML = [["", "不限分類"], ...Object.entries(TIER)].map(([k, label]) =>
+    `<button data-t="${k}" class="${tier === k ? "on" : ""}">${label}${k ? " " + rows.filter(r => r.tier === k).length : ""}</button>`).join("") +
+    (tier ? `<span class="note">${TIER_NOTE[tier]}</span>` : "");
+  document.querySelectorAll("#tiers [data-t]").forEach(b => b.onclick = () => { tier = b.dataset.t; if (tier) filter = "all"; render(); });
+  if (tier) list = list.filter(r => r.tier === tier);
   if (filter === "buy") list = list.filter(r => r[view] === "強力買進" || r[view] === "買進");
   list.sort((a, b) => (ORDER[a[view]] ?? 9) - (ORDER[b[view]] ?? 9) || (b.mos ?? -99) - (a.mos ?? -99) || (b.quality ?? 0) - (a.quality ?? 0));
 
@@ -293,7 +302,7 @@ function render() {
       <td class="hide-sm">${fmt(r.pe, 1)}</td>
       <td>${r.quality == null ? "–" : Math.round(r.quality * 100) + " 分"}</td>
       <td class="why hide-sm">${r.failed.length ? r.failed.map(esc).join("、") : "全部通過"}</td></tr>`).join("") + "</tbody>"
-    : `<tbody><tr><td class="empty">${filter === "buy" ? `今天沒有${HZ[view]}買進的股票，按「全部」看觀察名單` : "沒有符合的股票"}</td></tr></tbody>`;
+    : `<tbody><tr><td class="empty">${tier === "A" ? "今天沒有趨勢面與基本面全部符合的股票。這個條件很嚴格，多數日子是 0 檔；可以看「只差估值」。" : filter === "buy" ? `今天沒有${HZ[view]}買進的股票，按「全部」看觀察名單` : "沒有符合的股票"}</td></tr></tbody>`;
 }
 
 document.querySelectorAll("#views button").forEach(b => b.onclick = () => { view = b.dataset.v; try { localStorage.setItem("srView2", view); } catch (e) {} render(); });
@@ -302,6 +311,7 @@ $("#q").oninput = render;
 
 fetch("result.json?t=" + Date.now()).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
   data = d;
+  if (d.rows.some(r => r.tier === "A")) { tier = "A"; filter = "all"; }   // 有全部符合的股票時，一打開就先顯示
   const when = new Date(d.generated_at).toLocaleString("zh-TW", {timeZone: "Asia/Taipei", dateStyle: "medium", timeStyle: "short"});
   const idx = ["^TWII", "^GSPC"].map(k => d.market?.[k]).filter(Boolean);
   const ai = d.market?.ai?.level;
