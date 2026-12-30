@@ -284,6 +284,26 @@ def calibration(c, years=5, warmup=10):
             "below": analysis.num(below / total), "above": analysis.num(above / total)} if total >= 60 else None
 
 
+def monthly_plan(c, years):
+    """同一筆總額改成每月（21 個交易日）投入一份，連續 N 年，期滿時相對總投入金額的報酬分布。"""
+    n, v = years * 252, c.values
+    shares = sum(1 / v[21 * k:len(v) - n + 21 * k] for k in range(12 * years)) / (12 * years)
+    r = pd.Series(v[n:] * shares - 1, index=c.index[:-n])
+    return {"loss": analysis.num((r < 0).mean()), "worst": analysis.num(r.min()), "worst_from": r.idxmin().strftime("%Y-%m"),
+            **{f"p{q}": analysis.num(r.quantile(q / 100)) for q in (10, 50, 90)}}
+
+
+def month_returns(sym, months=60):
+    """最近 60 個完整月份的月報酬，網頁用來計算持股之間的重疊程度。"""
+    try:
+        c = full_history(analysis.resolve(sym)[0])
+        m = c.groupby(c.index.strftime("%Y-%m")).last()
+        r = m.pct_change().iloc[1:-1].tail(months)      # 最後一個月還沒結束，不列入
+        return {k: round(float(x), 4) for k, x in r.items()}
+    except Exception:
+        return None
+
+
 def outlook(c, horizons=(1, 3, 5, 10, 15, 20)):
     """歷史上任何一天買進、持有 N 年的總報酬分布。至少要有兩段不重疊的期間才列出。"""
     c = c.dropna()
@@ -296,7 +316,7 @@ def outlook(c, horizons=(1, 3, 5, 10, 15, 20)):
         rows.append({"years": y, "loss": analysis.num((r < 0).mean()), "worst": analysis.num(r.min()),
                      "worst_from": r.idxmin().strftime("%Y-%m"), "best": analysis.num(r.max()),
                      **{f"p{q}": analysis.num(r.quantile(q / 100)) for q in (10, 25, 50, 75, 90)},
-                     "independent": int(span // y)})
+                     "independent": int(span // y), "monthly": monthly_plan(c, y)})
     if not rows:
         return None
     return {"since": c.index[0].strftime("%Y-%m"), "span": round(span, 1), "rows": rows,

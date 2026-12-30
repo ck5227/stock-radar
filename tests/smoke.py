@@ -126,6 +126,10 @@ def test_outlook():
     check([r["years"] for r in o["rows"]] == [1, 3], "資料不足兩段的期間不應列出")
     check(all(r["worst"] <= r["p10"] <= r["p50"] <= r["p90"] <= r["best"] for r in o["rows"]), "百分位順序錯誤")
     json.dumps(o)
+    # 每月投入 1 年：直接逐筆買進核對
+    m = backtest.monthly_plan(c, 1)
+    by_hand = [sum(c.iloc[s + 252] / c.iloc[s + 21 * k] for k in range(12)) / 12 - 1 for s in range(len(c) - 252)]
+    check(abs(m["worst"] - min(by_hand)) < 1e-3, f"每月投入計算錯誤：{m['worst']} / {min(by_hand)}")
     # 每年固定成長：任何時候的結果都等於歷史，全部應落在範圍內
     flat = pd.Series([1.0005 ** i for i in range(252 * 30)], index=pd.bdate_range("1990-01-01", periods=252 * 30)).round(12)
     cal = backtest.calibration(flat)

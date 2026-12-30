@@ -142,6 +142,7 @@ h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50
   </div>
   <p class="note" id="hmsg"></p>
   <div class="panel" id="hlist"></div>
+  <div class="panel" id="overlap" hidden></div>
 
   <h2 id="history">鑑往知來</h2>
   <p class="note">如果在過去任何一天買進，然後放著不動，後來會怎麼樣？這是歷史上發生過的範圍，不是預測。</p>
@@ -201,9 +202,9 @@ function dipBox(d) {
 }
 
 // ---------- 鑑往知來：持有 N 年的歷史範圍
-let indexes = {}, opick = "", amount = 100;
+let indexes = {}, opick = "", amount = 100, plan = "once";
 const proxyOf = s => /\.TWO?$/.test(s) ? "^TWII" : s === "QQQ" ? "^NDX" : "^GSPC";
-const p0 = x => (x > 0 && x < 0.01) ? "不到 1%" : Math.round(x * 100) + "%";
+const p0 = x => (x > 0 && x < 0.01) ? "&lt;1%" : Math.round(x * 100) + "%";
 const short = s => s.replace(/\.TWO?$/, "");
 function renderOutlook() {
   const own = mine.filter(s => find(s)?.outlook), idx = Object.keys(indexes);
@@ -216,19 +217,21 @@ function renderOutlook() {
 
   // 2000 年以後才有資料的，沒經歷過完整的大跌，數字會偏樂觀：直接拿長期指數對照
   let warn = "";
+  const lossOf = x => plan === "monthly" ? x.monthly?.loss : x.loss;
   const px = proxyOf(opick), ref = indexes[px], last = o.rows[o.rows.length - 1];
   const refRow = !isIdx && ref && ref.since < o.since && ref.rows.find(x => x.years === last.years);
   if (refRow && o.since > "2000-03") {
     const missed = o.since > "2007-10" ? "沒有完整經歷 2000 年與 2008 年的大跌" : "沒有完整經歷 2000 年的大跌";
-    warn = `<p class="warn"><b>這組數字偏樂觀。</b>${esc(label)} 的資料從 ${o.since.slice(0, 4)} 年才開始，${missed}。持有 ${last.years} 年的虧損機率，${esc(label)} 是 ${p0(last.loss)}；${esc(ref.name)} 從 ${ref.since.slice(0, 4)} 年算起是 <b>${p0(refRow.loss)}</b>（不含股息）。<button data-ref="${px}">改看 ${esc(ref.name)}</button></p>`;
+    warn = `<p class="warn"><b>這組數字偏樂觀。</b>${esc(label)} 的資料從 ${o.since.slice(0, 4)} 年才開始，${missed}。持有 ${last.years} 年的虧損機率，${esc(label)} 是 ${p0(lossOf(last))}；${esc(ref.name)} 從 ${ref.since.slice(0, 4)} 年算起是 <b>${p0(lossOf(refRow))}</b>（不含股息）。<button data-ref="${px}">改看 ${esc(ref.name)}</button></p>`;
   }
-  const c = o.calibration, falls = o.crashes.slice(-8).reverse(), slow = o.crashes.reduce((a, b) => !a || b.years > a.years ? b : a, null);
+  const c = plan === "once" ? o.calibration : null, falls = o.crashes.slice(-8).reverse(), slow = o.crashes.reduce((a, b) => !a || b.years > a.years ? b : a, null);
   $("#outlook").innerHTML = warn + `
-    <div class="bar" style="margin:12px 0 4px"><label class="note" for="amt">假設投入</label><input id="amt" type="number" min="1" inputmode="numeric" value="${amount}" style="flex:0 0 110px;min-width:0;width:110px"><span class="note">持有期滿後變成（單位相同）</span></div>
+    <div class="bar" style="margin:12px 0 4px"><label class="note" for="amt">假設投入</label><input id="amt" type="number" min="1" inputmode="numeric" value="${amount}" style="flex:0 0 110px;min-width:0;width:110px"><span class="note">總額，期滿後變成（單位相同）</span>
+      <button data-p="once" class="${plan === "once" ? "on" : ""}">一次買進</button><button data-p="monthly" class="${plan === "monthly" ? "on" : ""}">每月平均投入</button></div>
     <div class="scroll"><table><thead><tr><th class="l">持有</th><th>虧損機率</th><th>較差</th><th>中位數</th><th>較好</th><th>歷史最差</th></tr></thead><tbody>` +
-    o.rows.map(x => `<tr><td class="l">${x.years} 年${x.independent < 5 ? " *" : ""}</td><td>${p0(x.loss)}</td><td>${money(x.p10)}</td><td><b>${money(x.p50)}</b></td><td>${money(x.p90)}</td><td>${money(x.worst)}<span class="nm">${x.worst_from} 買進</span></td></tr>`).join("") +
+    o.rows.map(x => ({...x, ...(plan === "monthly" ? x.monthly : {})})).map(x => `<tr><td class="l">${x.years} 年${x.independent < 5 ? " *" : ""}</td><td>${p0(x.loss)}</td><td>${money(x.p10)}</td><td><b>${money(x.p50)}</b></td><td>${money(x.p90)}</td><td>${money(x.worst)}<span class="nm">${x.worst_from} ${plan === "monthly" ? "開始" : "買進"}</span></td></tr>`).join("") +
     `</tbody></table></div>
-    <p class="note">「較差」與「較好」是歷史上最差與最好的 10% 的分界。資料自 ${o.since} 起，${isIdx ? "不含股息" : "已含股息"}，未扣通膨與稅費。${o.rows.some(x => x.independent < 5) ? "標 * 的期間，歷史上不重疊的次數不到 5 次，參考價值有限。" : ""}${r && !r.is_etf ? "個股只看得到存活到今天的公司，數字會比實際偏樂觀。" : ""}</p>` +
+    <p class="note">「較差」與「較好」是歷史上最差與最好的 10% 的分界。資料自 ${o.since} 起，${isIdx ? "不含股息" : "已含股息"}，未扣通膨與稅費。${plan === "monthly" ? "「每月平均投入」是把總額分成每月一份，買滿整段期間；錢平均只投入一半的時間，所以漲跌都比較小。" : ""}${o.rows.some(x => x.independent < 5) ? "標 * 的期間，歷史上不重疊的次數不到 5 次，參考價值有限。" : ""}${r && !r.is_etf ? "個股只看得到存活到今天的公司，數字會比實際偏樂觀。" : ""}</p>` +
     (slow ? `<details class="dip"><summary>跌超過 20% 發生過 ${o.crashes.length} 次，最久花了 ${slow.years} 年${slow.recovered ? "才回到原價" : "仍未回到原價"}</summary>
       <div class="scroll"><table><thead><tr><th class="l">高點</th><th>最低點</th><th>最大跌幅</th><th>回到高點</th><th>花了</th></tr></thead><tbody>` +
       falls.map(x => `<tr><td class="l">${x.peak}</td><td>${x.trough}</td><td>−${p0(x.depth)}</td><td>${x.recovered || "還沒"}</td><td>${x.years} 年</td></tr>`).join("") +
@@ -236,7 +239,44 @@ function renderOutlook() {
     (c ? `<details class="dip"><summary>這個範圍本身準不準？理想是 80%，實際 ${p0(c.inside)}</summary>
       <p class="note">檢驗方法：回到過去每個月，只用當時已經知道的資料畫出「較差～較好」的範圍，再看 ${c.years} 年後真正的結果。共檢查 ${c.checks} 個月：${p0(c.inside)} 落在範圍內，${p0(c.below)} 比範圍更差，${p0(c.above)} 比範圍更好。${Math.abs(c.inside - 0.8) <= 0.05 ? "接近理想值，但仍有失準的時候。" : c.inside > 0.8 ? "範圍偏寬，算是保守。" : "明顯失準，未來可能和歷史很不一樣。"}</p></details>` : "");
   const ref2 = $("#outlook [data-ref]"); if (ref2) ref2.onclick = () => { opick = ref2.dataset.ref; renderOutlook(); };
+  document.querySelectorAll("#outlook [data-p]").forEach(b => b.onclick = () => { plan = b.dataset.p; renderOutlook(); });
   $("#amt").onchange = e => { const v = Number(e.target.value); amount = v > 0 && v <= 1e12 ? v : 100; renderOutlook(); };
+}
+
+// ---------- 持股重疊：用最近 60 個月的月報酬在瀏覽器裡計算，清單不會上傳
+function corr(a, b) {
+  const keys = Object.keys(a).filter(k => k in b);
+  if (keys.length < 36) return null;
+  const mean = o => keys.reduce((t, k) => t + o[k], 0) / keys.length, ma = mean(a), mb = mean(b);
+  let ab = 0, aa = 0, bb = 0;
+  keys.forEach(k => { const x = a[k] - ma, y = b[k] - mb; ab += x * y; aa += x * x; bb += y * y; });
+  return aa && bb ? ab / Math.sqrt(aa * bb) : null;
+}
+function renderOverlap() {
+  const box = $("#overlap"), own = mine.map(find).filter(r => r?.months && Object.keys(r.months).length >= 36);
+  box.hidden = own.length < 2;
+  if (box.hidden) return;
+  const pairs = [];
+  own.forEach((a, i) => own.slice(i + 1).forEach(b => { const c = corr(a.months, b.months); if (c != null) pairs.push({a: a.symbol, b: b.symbol, c}); }));
+  // 相關係數 0.95 以上視為同一組
+  const group = Object.fromEntries(own.map(r => [r.symbol, r.symbol]));
+  pairs.filter(p => p.c >= 0.95).forEach(p => { const from = group[p.b], to = group[p.a]; for (const k in group) if (group[k] === from) group[k] = to; });
+  const sets = Object.values(own.reduce((m, r) => ((m[group[r.symbol]] ||= []).push(r.symbol), m), {}));
+  const same = sets.filter(g => g.length > 1), near = pairs.filter(p => p.c >= 0.85 && p.c < 0.95 && group[p.a] !== group[p.b]);
+  const apart = own.filter(r => pairs.filter(p => p.a === r.symbol || p.b === r.symbol).every(p => p.c < 0.75)).map(r => short(r.symbol));
+  // 大家平均跌最多的 3 個月，有幾檔一起跌
+  const keys = Object.keys(own[0].months).filter(k => own.every(r => k in r.months));
+  const bad = keys.map(k => ({k, avg: own.reduce((t, r) => t + r.months[k], 0) / own.length, down: own.filter(r => r.months[k] < 0).length})).sort((x, y) => x.avg - y.avg).slice(0, 3);
+  const f = c => c.toFixed(2), names = g => g.map(s => esc(short(s))).join("、");
+  $("#overlap").innerHTML = `<div class="info" style="display:block"><b>${own.length} 檔持股，走勢實際上約 ${sets.length} 種</b>
+    ${same.map(g => `<div>${names(g)} 幾乎同漲同跌，可以當成同一檔看待，同時持有不會更分散。</div>`).join("")}
+    ${near.length ? `<div>走勢也很接近：${near.map(p => `${esc(short(p.a))}–${esc(short(p.b))} ${f(p.c)}`).join("、")}。</div>` : ""}
+    ${apart.length ? `<div>和其他持股比較不同步：${apart.map(esc).join("、")}。</div>` : ""}
+    <details class="dip"><summary>看數字：兩兩相關係數與一起下跌的月份</summary>
+      <div class="scroll"><table><thead><tr><th class="l"></th>${own.map(r => `<th>${esc(short(r.symbol))}</th>`).join("")}</tr></thead><tbody>` +
+      own.map(a => `<tr><td class="l">${esc(short(a.symbol))}</td>${own.map(b => { const c = a === b ? null : corr(a.months, b.months); return `<td>${c == null ? "–" : c >= 0.95 ? `<b>${f(c)}</b>` : f(c)}</td>`; }).join("")}</tr>`).join("") +
+      `</tbody></table></div>
+      <p class="note">1 代表完全同步，0 代表沒有關係。用最近最多 60 個月的月報酬計算，各以原幣計價，未計入匯率。${bad.length ? "平均跌最多的月份：" + bad.map(x => `${x.k}（${x.down}／${own.length} 檔下跌）`).join("、") + "。" : ""}平時不同步的持股，大跌時也常一起跌。</p></details></div>`;
 }
 
 // ---------- 我的持股
@@ -244,7 +284,7 @@ const norm = s => { s = s.trim().toUpperCase().replace(/^BRK[.-]?([AB])$/, "BRK-
 const find = s => snap[s] || snap[s + "O"] || live[s] || live[s + "O"];
 const saveMine = () => { try { localStorage.setItem("srHoldings", JSON.stringify(mine)); } catch (e) {} };
 function renderMine() {
-  renderOutlook();
+  renderOutlook(); renderOverlap();
   if (!mine.length) { $("#hlist").innerHTML = `<div class="empty">還沒有持股。在上方輸入代號，清單只會存在這台裝置的瀏覽器裡。</div>`; return; }
   const key = view === "long" ? "hold_long" : "hold_ultra";
   $("#hlist").innerHTML = mine.map(s => {
