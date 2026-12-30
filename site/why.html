@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>這套系統準不準？｜選股雷達</title>
+<meta name="description" content="用歷史資料實測：結合 Minervini 與 Buffett 規則的選股訊號能不能預測股市、停損有沒有幫助，以及一次買進、分批買、等大跌再買的 5 年結果。">
+<link rel="canonical" href="https://stock.tox.tw/why.html">
+<script>try{var t=localStorage.getItem("srTheme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{--bg:#f6f6f3;--panel:#fff;--ink:#1c1c1e;--muted:#636368;--line:#e6e6e2;--soft:#f2f2ee;--red:#c23b2e;--shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.05)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1d1d1f;--panel:#262628;--ink:#f3f3f4;--muted:#a3a3a8;--line:#38383b;--soft:#2e2e31;--red:#e8695b;--shadow:0 1px 2px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.22)}}
+:root[data-theme="dark"]{--bg:#1d1d1f;--panel:#262628;--ink:#f3f3f4;--muted:#a3a3a8;--line:#38383b;--soft:#2e2e31;--red:#e8695b;--shadow:0 1px 2px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.22)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:.01em}
+.wrap{max-width:760px;margin:0 auto;padding:30px 24px 60px}
+a{color:var(--ink);text-underline-offset:4px;text-decoration-color:var(--line)}
+.back{font-size:13px;color:var(--muted)}
+h1{font-size:26px;font-weight:600;letter-spacing:.06em;line-height:1.4;margin:18px 0 6px}
+h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:10px;vertical-align:.18em}
+.lead{color:var(--muted);margin:0 0 26px}
+h2{font-size:18px;font-weight:600;letter-spacing:.04em;margin:40px 0 10px}
+p{margin:0 0 14px}
+.answer{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--red);border-radius:10px;box-shadow:var(--shadow);padding:14px 18px;margin:0 0 18px}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin:0 0 16px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:11px 14px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:500;font-size:12px;letter-spacing:.06em;color:var(--muted)}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+tr:last-child td{border-bottom:0}
+td.t{text-align:left;white-space:normal}
+.note{font-size:13px;color:var(--muted);line-height:1.75}
+ul{margin:0 0 14px;padding-left:22px}
+li{margin:4px 0}
+@media (max-width:640px){.wrap{padding:20px 16px 48px}h1{font-size:22px}th,td{padding:9px 10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">← 回到選股雷達</a>
+  <h1>這套系統準不準？</h1>
+  <p class="lead">選股雷達把 Mark Minervini 的趨勢規則和 Warren Buffett 的價值規則寫成程式。這一頁用歷史資料檢驗它，並回答幾個常見的問題。最後更新：2026 年 12 月。</p>
+
+  <div class="answer"><b>結論：它不能預測股市。</b>訊號出現之後的漲跌，和任何一天買進幾乎沒有差別。它的用處是整理持股狀態、在你自己設定的條件發生時提醒你，而不是告訴你接下來會漲還是會跌。</div>
+
+  <h2>一、訊號出現之後，股價實際怎麼走</h2>
+  <p>用 608 檔台股與美股、2015–2026 年的資料，比較訊號出現後 12 個月的表現：</p>
+  <div class="scroll"><table>
+    <thead><tr><th>情況</th><th>12 個月後上漲機率</th><th>贏過大盤的機率</th></tr></thead>
+    <tbody>
+      <tr><td>任何一天買進（基準）</td><td>70%</td><td>51%</td></tr>
+      <tr><td>出現買進訊號後</td><td>68%</td><td>52%</td></tr>
+      <tr><td>出現賣出／減碼訊號後</td><td>70%</td><td>51%</td></tr>
+    </tbody>
+  </table></div>
+  <p>三列幾乎一樣。買進訊號之後沒有比較好，賣出訊號之後也沒有比較差。AI 泡沫警示也一樣：「危險」等級出現後 12 個月，費城半導體指數有 98% 的機率上漲，它在這段期間其實常出現在低點附近。</p>
+
+  <h2>二、結合兩位大師，為什麼還是不準</h2>
+  <p>測不準的是這套簡化的規則，不是他們本人。兩者差很多：</p>
+  <div class="scroll"><table>
+    <thead><tr><th></th><th>他們實際做的</th><th>這套系統做的</th></tr></thead>
+    <tbody>
+      <tr><td>Minervini</td><td class="t">看盤勢、成交量細節、產業題材與盈餘加速，逐筆設停損，嚴格控制每筆虧損與部位大小</td><td class="t">檢查 8 項均線條件，加上是否接近近期高點</td></tr>
+      <tr><td>Buffett</td><td class="t">讀幾十年的年報，判斷管理層、護城河與產業前景，常常等好幾年才出手</td><td class="t">看 4–5 年的財務比率，再套一個簡化的估值公式</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>公開的規則很難有優勢。</b>趨勢樣板的條件寫在書裡，人人都能篩選，價格通常早就反映了。</li>
+    <li><b>兩種方法方向相反。</b>一個買正在創新高的強勢股，一個買被低估的便宜股。同時符合的股票極少，掃描 600 檔常常是 0 檔。</li>
+    <li><b>回測只測到一半。</b>基本面沒有歷史財報可以驗證，所以只能說趨勢訊號沒有預測力，基本面那一半是不知道，不是證明無效。</li>
+    <li><b>我們只聽過最成功的幾位。</b>用過類似方法的人很多，成功有多少來自方法、多少來自個人能力與時機，很難分開。</li>
+  </ul>
+
+  <h2>三、加上停損與資金管理，會不會變好</h2>
+  <p>Minervini 自己說，他的勝率只有五成左右，賺錢靠的是「虧小賺大」：虧的時候很快停損，賺的時候讓獲利繼續跑。這確實是他方法的核心。</p>
+  <p>回測裡的「短線」出場規則已經是這個精神：跌破 50 日線就出場。用 24 檔常見股票、5 年資料的結果（2026 年 12 月初）：</p>
+  <div class="scroll"><table>
+    <thead><tr><th>做法</th><th>勝率</th><th>平均賺</th><th>平均賠</th><th>5 年總報酬</th></tr></thead>
+    <tbody>
+      <tr><td>短線：跌破 50 日線就賣</td><td>41%</td><td>+11.9%</td><td>−5.3%</td><td>+19%</td></tr>
+      <tr><td>長線：跌破 200 日線才賣</td><td>46%</td><td>+55.4%</td><td>−8.9%</td><td>+70%</td></tr>
+      <tr><td>買了一直放著</td><td>—</td><td>—</td><td>—</td><td>+268%</td></tr>
+    </tbody>
+  </table></div>
+  <p>短線規則確實做到虧小（平均只賠 5%），但也把大部分的漲幅賣掉了。停損控制的是單筆虧損，不會讓選股變準。</p>
+  <p class="note">限制：這 24 檔是今天還在、而且漲很多的股票，「買了一直放著」的數字因此偏高。這個回測也沒有做 Minervini 的部位大小控制；那需要輸入總資金、每筆的成本與股數，而且是為短線交易個股設計的，對長期持有大盤 ETF 的人用不上。</p>
+
+  <h2>四、直接買、分批買，還是等大跌再買</h2>
+  <p>假設手上有一筆錢，比較三種做法，各持有 5 年。每週取一個起點，把歷史上所有起點都算一遍：</p>
+  <div class="scroll"><table>
+    <thead><tr><th>做法</th><th>5 年報酬中位數</th><th>最差的一次</th><th>虧損機率</th><th>一次買進勝出的比例</th></tr></thead>
+    <tbody>
+      <tr><td colspan="5"><b>美股 SPY（含股息，1993–2026）</b></td></tr>
+      <tr><td>一次買進</td><td>+72%</td><td>−35%</td><td>15%</td><td>—</td></tr>
+      <tr><td>分 12 個月買</td><td>+70%</td><td>−34%</td><td>18%</td><td>78%</td></tr>
+      <tr><td>等跌 20% 再買</td><td>+2%</td><td>−43%</td><td>17%</td><td>63%</td></tr>
+      <tr><td colspan="5"><b>台股 0050（含股息，2009–2026）</b></td></tr>
+      <tr><td>一次買進</td><td>+84%</td><td>+10%</td><td>0%</td><td>—</td></tr>
+      <tr><td>分 12 個月買</td><td>+80%</td><td>+12%</td><td>0%</td><td>77%</td></tr>
+      <tr><td>等跌 20% 再買</td><td>+78%</td><td>+16%</td><td>0%</td><td>45%</td></tr>
+      <tr><td colspan="5"><b>台股加權指數（不含股息，1998–2026）</b></td></tr>
+      <tr><td>一次買進</td><td>+31%</td><td>−53%</td><td>22%</td><td>—</td></tr>
+      <tr><td>分 12 個月買</td><td>+30%</td><td>−43%</td><td>19%</td><td>64%</td></tr>
+      <tr><td>等跌 20% 再買</td><td>+34%</td><td>−43%</td><td>21%</td><td>24%</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>一次買進通常勝過分批買</b>（64–78% 的起點），但差距很小，中位數只差 1–4 個百分點。分批買的最差結果略好一點。</li>
+    <li><b>在美股，等大跌是最差的做法。</b>有 31% 的起點在 5 年內根本等不到跌 20%，錢一直閒置，所以中位數只有 +2%。</li>
+    <li><b>在台股，結果相反。</b>台股每次都等得到跌 20%，而且等大跌再買比一次買進更常勝出。原因是台股在 2000–2017 年長期在區間裡震盪。這不代表以後也會這樣。</li>
+    <li><b>沒有一種做法能避開大跌。</b>三種做法的最差結果都是 5 年後還虧損 34–53%。</li>
+  </ul>
+  <p class="note">限制：等待期間的現金沒有計算利息；0050 的資料從 2009 年才開始，剛好避開了 2000 年與 2008 年的大跌，所以看起來特別好。</p>
+
+  <h2>五、買在最高點，要多久才回本</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>指數（不含股息）</th><th>最長的套牢時間</th><th>期間最大跌幅</th></tr></thead>
+    <tbody>
+      <tr><td>美股 S&amp;P 500（1990 年起）</td><td>7.2 年（2000 年 3 月買進）</td><td>−57%</td></tr>
+      <tr><td>台股加權指數（1998 年起）</td><td>16.9 年（2000 年 2 月買進）</td><td>−66%</td></tr>
+    </tbody>
+  </table></div>
+  <p>把股息算進去，回本時間會短一些，但中途資產腰斬的情況在兩個市場都發生過。</p>
+
+  <h2>六、所以該怎麼做</h2>
+  <p>歷史資料支持的只有這幾件事：</p>
+  <ul>
+    <li>這套系統的訊號，不能用來判斷買賣時機。</li>
+    <li>長期持有大盤 ETF 的報酬，不輸給照訊號進出。</li>
+    <li>有一筆錢時，一次買進和分批買的長期結果差不多；一直等低點，在美股常常等不到。</li>
+    <li>不管用哪種做法，都要有資產暫時腰斬、好幾年才回本的準備。</li>
+  </ul>
+  <p>資料回答不了的是該投入多少。這取決於這筆錢幾年內會不會用到、收入穩不穩定，以及資產腰斬時你能不能不賣。這些只有你自己知道。</p>
+  <p class="note">本頁由程式統計歷史資料產生，樣本以今天還存在的公司與指數為主，過去的結果不代表未來。這不是投資建議。</p>
+</div>
+</body>
+</html>
