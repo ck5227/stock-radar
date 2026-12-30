@@ -111,6 +111,11 @@ def test_dip_alert_rules():
     check(alerts.dip_due(0.25, 0.30, False) == (False, False), "還沒跌到不通知")
 
 
+def test_quiet_hours():
+    import alerts
+    check([h for h in range(24) if alerts.is_quiet(h)] == [0, 1, 2, 3, 4, 5, 6, 7, 23], "夜間靜音應為 23:00–08:00")
+
+
 def test_digest_week():
     import alerts
     import datetime as dt

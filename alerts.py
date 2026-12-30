@@ -13,6 +13,7 @@
 資料抓不到或每日掃描太久沒更新時也會通知，一天最多一次。
 自訂跌幅提醒：DIP_ALERTS="0050:30,VOO:15,*:25" 代表 0050 從一年高點跌 30%、VOO 跌 15%、
 其他持股跌 25% 時各通知一次；回升到門檻以上 3 個百分點後重置，下次再跌到才會再通知。
+夜間（台北 23:00–08:00）的通知改為靜音送達，不響鈴、不震動；每週摘要等到白天才發。
 """
 import datetime as dt
 import json
@@ -41,7 +42,14 @@ def show(a):
     return f"{code} {a['name']}" if code != a["symbol"] and a["name"] else code
 
 
+def is_quiet(hour):
+    """台北時間 23:00–08:00 不打擾：GitHub 的排程時間不固定，美股盤中又剛好是台灣的半夜。"""
+    return hour >= 23 or hour < 8
+
+
 def push(topic, title, message, tag, priority, url):
+    if is_quiet(dt.datetime.now(TAIPEI).hour):
+        priority = min(priority, 2)      # ntfy 的 1–2 級不響鈴、不震動，早上打開手機才會看到
     body = {"topic": topic, "title": title, "message": message, "tags": [tag], "priority": priority}
     if url:
         body["click"] = url
@@ -201,7 +209,7 @@ def main():
 
     # 每週摘要
     week = last_saturday(now.date()).isoformat()
-    if not first_run and held and state.get("digest") != week:
+    if not first_run and held and state.get("digest") != week and not is_quiet(now.hour):
         lines = []
         for a in held:
             acts = "、".join(f"{VIEWS[v][0]}{a[VIEWS[v][1]]['action']}" for v in views)
