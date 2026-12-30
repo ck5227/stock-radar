@@ -229,14 +229,98 @@ def dip_table(c, horizons=(1, 3, 5), band=0.05):
             "since": c.index[0].strftime("%Y-%m"), "years": round(len(c) / 252, 1), "rows": rows} if rows else None
 
 
-def dip_stats(sym):
+def full_history(sym):
+    """上市以來的收盤價（個股與 ETF 已還原股息與分割）。"""
     def fetch():
-        sym2, _ = analysis.resolve(sym)
-        h = analysis.yf_retry(lambda: yf.Ticker(sym2).history(period="max", auto_adjust=True))
-        c = analysis.repair_unadjusted(h)["Close"].dropna()
+        h = analysis.yf_retry(lambda: yf.Ticker(sym).history(period="max", auto_adjust=True))
+        c = (h if sym.startswith("^") else analysis.repair_unadjusted(h))["Close"].dropna()
         c.index = c.index.tz_localize(None)
-        return dip_table(c)
+        return c
+    return analysis._cached(("full", sym), 12 * 3600, fetch)
+
+
+def dip_stats(sym):
     try:
-        return analysis._cached(("dip", sym), 12 * 3600, fetch)
+        return dip_table(full_history(analysis.resolve(sym)[0]))
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------- 鑑往知來：持有 N 年的歷史範圍
+
+def crashes(c, threshold=0.20):
+    """從歷史高點跌超過 20% 的每一次：何時開始、跌多深、多久才回到原來的高點。"""
+    out, peak, peak_day, low, low_day = [], c.iloc[0], c.index[0], None, None
+    def close(end):
+        if low is not None and 1 - low / peak >= threshold:
+            out.append({"peak": peak_day.strftime("%Y-%m"), "trough": low_day.strftime("%Y-%m"),
+                        "depth": analysis.num(1 - low / peak), "recovered": end.strftime("%Y-%m") if end is not None else None,
+                        "years": round(((end if end is not None else c.index[-1]) - peak_day).days / 365.25, 1)})
+    for day, x in c.items():
+        if x >= peak:
+            close(day)
+            peak, peak_day, low, low_day = x, day, None, None
+        elif low is None or x < low:
+            low, low_day = x, day
+    close(None)
+    return out
+
+
+def calibration(c, years=5, warmup=10):
+    """歷史範圍本身可不可信的檢驗。
+
+    只用「當時已經知道」的資料畫出 10%～90% 的歷史範圍，看之後真正的結果落在哪裡。
+    範圍可信的話，應有約 80% 落在裡面。每月檢查一次。"""
+    n, v = years * 252, c.values
+    done = v[n:] / v[:-n] - 1 if len(v) > n else []      # done[i]：第 i 天買進、第 i+n 天的結果
+    inside = below = above = 0
+    for t in range(warmup * 252 + n, len(v) - n, 21):
+        known = pd.Series(done[:t - n + 1])              # 第 t 天收盤時已經滿期的紀錄
+        lo, hi = known.quantile(0.1), known.quantile(0.9)
+        r = done[t]
+        inside, below, above = inside + (lo <= r <= hi), below + (r < lo), above + (r > hi)
+    total = inside + below + above
+    return {"years": years, "checks": int(total), "inside": analysis.num(inside / total),
+            "below": analysis.num(below / total), "above": analysis.num(above / total)} if total >= 60 else None
+
+
+def outlook(c, horizons=(1, 3, 5, 10, 15, 20)):
+    """歷史上任何一天買進、持有 N 年的總報酬分布。至少要有兩段不重疊的期間才列出。"""
+    c = c.dropna()
+    span = len(c) / 252
+    rows = []
+    for y in horizons:
+        if span < 2 * y:
+            continue
+        r = (c.shift(-y * 252) / c - 1).dropna()
+        rows.append({"years": y, "loss": analysis.num((r < 0).mean()), "worst": analysis.num(r.min()),
+                     "worst_from": r.idxmin().strftime("%Y-%m"), "best": analysis.num(r.max()),
+                     **{f"p{q}": analysis.num(r.quantile(q / 100)) for q in (10, 25, 50, 75, 90)},
+                     "independent": int(span // y)})
+    if not rows:
+        return None
+    return {"since": c.index[0].strftime("%Y-%m"), "span": round(span, 1), "rows": rows,
+            "crashes": crashes(c), "calibration": calibration(c)}
+
+
+# 長期指數：給晚成立的 ETF 當對照，補上它們沒經歷過的大跌（皆不含股息）
+LONG_INDEXES = {"^GSPC": "美股 S&P 500", "^NDX": "Nasdaq-100", "^TWII": "台股加權指數", "^N225": "日股日經 225"}
+
+
+def index_outlooks():
+    out = {}
+    for sym, name in LONG_INDEXES.items():
+        try:
+            o = outlook(full_history(sym))
+        except Exception:
+            continue
+        if o:
+            out[sym] = {"name": name, **o}
+    return out
+
+
+def outlook_stats(sym):
+    try:
+        return outlook(full_history(analysis.resolve(sym)[0]))
     except Exception:
         return None

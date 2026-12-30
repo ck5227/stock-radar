@@ -109,6 +109,9 @@ tbody tr:last-child td{border-bottom:0}
 .cheap{color:var(--ink);font-weight:600}
 .dip summary{color:var(--ink)}
 @media (max-width:640px){.wrap{padding:20px 14px 40px}.theme{top:18px;right:14px}.panel{padding:4px 14px}.counts{gap:8px}.count{padding:10px}.count .n{font-size:20px}}
+.warn{border-left:3px solid var(--red);padding:2px 0 2px 12px;margin:14px 0;line-height:1.75}
+.warn button{font:inherit;font-size:13px;background:none;border:0;padding:0;color:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+@media (max-width:640px){#outlook th,#outlook td{padding:9px 5px;font-size:13px}}
 /* 一點紅：只用在品牌標記、目前分頁，以及需要留意的狀態；正面的狀態維持墨色 */
 :root{--red:#c23b2e;--on-red:#fff}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--red:#e8695b;--on-red:#1d1d1f}}
@@ -139,6 +142,11 @@ h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50
   </div>
   <p class="note" id="hmsg"></p>
   <div class="panel" id="hlist"></div>
+
+  <h2 id="history">鑑往知來</h2>
+  <p class="note">如果在過去任何一天買進，然後放著不動，後來會怎麼樣？這是歷史上發生過的範圍，不是預測。</p>
+  <div class="bar" id="opick"></div>
+  <div class="panel" id="outlook"><div class="empty">載入中…</div></div>
 
   <h2>全市場掃描</h2>
   <div class="counts" id="counts"></div>
@@ -192,11 +200,51 @@ function dipBox(d) {
     `</tbody></table></div><p class="note">資料自 ${d.since} 起，已含股息。「最差的一次」是持有期滿的總報酬。這是過去的統計，不是預測；發生次數少時參考價值有限，而且只涵蓋這段期間出現過的行情。</p></details>`;
 }
 
+// ---------- 鑑往知來：持有 N 年的歷史範圍
+let indexes = {}, opick = "", amount = 100;
+const proxyOf = s => /\.TWO?$/.test(s) ? "^TWII" : s === "QQQ" ? "^NDX" : "^GSPC";
+const p0 = x => (x > 0 && x < 0.01) ? "不到 1%" : Math.round(x * 100) + "%";
+const short = s => s.replace(/\.TWO?$/, "");
+function renderOutlook() {
+  const own = mine.filter(s => find(s)?.outlook), idx = Object.keys(indexes);
+  if (!own.length && !idx.length) { $("#outlook").innerHTML = `<div class="empty">${snapReady ? "歷史資料會在下一次收盤更新後出現" : "載入中…"}</div>`; $("#opick").innerHTML = ""; return; }
+  if (!own.includes(opick) && !idx.includes(opick)) opick = own[0] || idx[0];
+  $("#opick").innerHTML = [...own, ...idx].map(s => `<button data-o="${esc(s)}" class="${s === opick ? "on" : ""}">${esc(indexes[s]?.name || short(s))}</button>`).join("");
+  document.querySelectorAll("#opick [data-o]").forEach(b => b.onclick = () => { opick = b.dataset.o; renderOutlook(); });
+  const isIdx = !!indexes[opick], r = isIdx ? null : find(opick), o = isIdx ? indexes[opick] : r.outlook;
+  const label = isIdx ? o.name : short(opick), money = x => Math.round(amount * (1 + x)).toLocaleString("zh-TW");
+
+  // 2000 年以後才有資料的，沒經歷過完整的大跌，數字會偏樂觀：直接拿長期指數對照
+  let warn = "";
+  const px = proxyOf(opick), ref = indexes[px], last = o.rows[o.rows.length - 1];
+  const refRow = !isIdx && ref && ref.since < o.since && ref.rows.find(x => x.years === last.years);
+  if (refRow && o.since > "2000-03") {
+    const missed = o.since > "2007-10" ? "沒有完整經歷 2000 年與 2008 年的大跌" : "沒有完整經歷 2000 年的大跌";
+    warn = `<p class="warn"><b>這組數字偏樂觀。</b>${esc(label)} 的資料從 ${o.since.slice(0, 4)} 年才開始，${missed}。持有 ${last.years} 年的虧損機率，${esc(label)} 是 ${p0(last.loss)}；${esc(ref.name)} 從 ${ref.since.slice(0, 4)} 年算起是 <b>${p0(refRow.loss)}</b>（不含股息）。<button data-ref="${px}">改看 ${esc(ref.name)}</button></p>`;
+  }
+  const c = o.calibration, falls = o.crashes.slice(-8).reverse(), slow = o.crashes.reduce((a, b) => !a || b.years > a.years ? b : a, null);
+  $("#outlook").innerHTML = warn + `
+    <div class="bar" style="margin:12px 0 4px"><label class="note" for="amt">假設投入</label><input id="amt" type="number" min="1" inputmode="numeric" value="${amount}" style="flex:0 0 110px;min-width:0;width:110px"><span class="note">持有期滿後變成（單位相同）</span></div>
+    <div class="scroll"><table><thead><tr><th class="l">持有</th><th>虧損機率</th><th>較差</th><th>中位數</th><th>較好</th><th>歷史最差</th></tr></thead><tbody>` +
+    o.rows.map(x => `<tr><td class="l">${x.years} 年${x.independent < 5 ? " *" : ""}</td><td>${p0(x.loss)}</td><td>${money(x.p10)}</td><td><b>${money(x.p50)}</b></td><td>${money(x.p90)}</td><td>${money(x.worst)}<span class="nm">${x.worst_from} 買進</span></td></tr>`).join("") +
+    `</tbody></table></div>
+    <p class="note">「較差」與「較好」是歷史上最差與最好的 10% 的分界。資料自 ${o.since} 起，${isIdx ? "不含股息" : "已含股息"}，未扣通膨與稅費。${o.rows.some(x => x.independent < 5) ? "標 * 的期間，歷史上不重疊的次數不到 5 次，參考價值有限。" : ""}${r && !r.is_etf ? "個股只看得到存活到今天的公司，數字會比實際偏樂觀。" : ""}</p>` +
+    (slow ? `<details class="dip"><summary>跌超過 20% 發生過 ${o.crashes.length} 次，最久花了 ${slow.years} 年${slow.recovered ? "才回到原價" : "仍未回到原價"}</summary>
+      <div class="scroll"><table><thead><tr><th class="l">高點</th><th>最低點</th><th>最大跌幅</th><th>回到高點</th><th>花了</th></tr></thead><tbody>` +
+      falls.map(x => `<tr><td class="l">${x.peak}</td><td>${x.trough}</td><td>−${p0(x.depth)}</td><td>${x.recovered || "還沒"}</td><td>${x.years} 年</td></tr>`).join("") +
+      `</tbody></table></div>${o.crashes.length > 8 ? `<p class="note">只列最近 8 次。</p>` : ""}</details>` : "") +
+    (c ? `<details class="dip"><summary>這個範圍本身準不準？理想是 80%，實際 ${p0(c.inside)}</summary>
+      <p class="note">檢驗方法：回到過去每個月，只用當時已經知道的資料畫出「較差～較好」的範圍，再看 ${c.years} 年後真正的結果。共檢查 ${c.checks} 個月：${p0(c.inside)} 落在範圍內，${p0(c.below)} 比範圍更差，${p0(c.above)} 比範圍更好。${Math.abs(c.inside - 0.8) <= 0.05 ? "接近理想值，但仍有失準的時候。" : c.inside > 0.8 ? "範圍偏寬，算是保守。" : "明顯失準，未來可能和歷史很不一樣。"}</p></details>` : "");
+  const ref2 = $("#outlook [data-ref]"); if (ref2) ref2.onclick = () => { opick = ref2.dataset.ref; renderOutlook(); };
+  $("#amt").onchange = e => { const v = Number(e.target.value); amount = v > 0 && v <= 1e12 ? v : 100; renderOutlook(); };
+}
+
 // ---------- 我的持股
 const norm = s => { s = s.trim().toUpperCase().replace(/^BRK[.-]?([AB])$/, "BRK-$1"); return /^\d{4,6}[A-Z]?$/.test(s) ? s + ".TW" : s; };
 const find = s => snap[s] || snap[s + "O"] || live[s] || live[s + "O"];
 const saveMine = () => { try { localStorage.setItem("srHoldings", JSON.stringify(mine)); } catch (e) {} };
 function renderMine() {
+  renderOutlook();
   if (!mine.length) { $("#hlist").innerHTML = `<div class="empty">還沒有持股。在上方輸入代號，清單只會存在這台裝置的瀏覽器裡。</div>`; return; }
   const key = view === "long" ? "hold_long" : "hold_ultra";
   $("#hlist").innerHTML = mine.map(s => {
@@ -322,8 +370,9 @@ fetch("result.json?t=" + Date.now()).then(r => { if (!r.ok) throw new Error(r.st
   render();
 }).catch(e => { $("#info").innerHTML = `<span class="err">讀不到掃描結果（${esc(e.message)}），請稍後再試。</span>`; });
 fetch("snapshot.json?t=" + Date.now()).then(r => r.ok ? r.json() : {rows: []}).catch(() => ({rows: []})).then(d => {
-  snap = Object.fromEntries(d.rows.map(r => [r.symbol, r])); snapReady = true;
+  snap = Object.fromEntries(d.rows.map(r => [r.symbol, r])); indexes = d.indexes || {}; snapReady = true;
   renderMine(); fetchMissing();
+  if (location.hash === "#history") requestAnimationFrame(() => $("#history").scrollIntoView());   // 內容載入後位置會被推走，重新對準
 });
 render();
 </script>

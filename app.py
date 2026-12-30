@@ -92,6 +92,7 @@ def analyze_many():
         for r in results:
             if "error" not in r:
                 r["dip"] = backtest.dip_stats(r["symbol"])
+                r["outlook"] = backtest.outlook_stats(r["symbol"])
     # 清單內的 RS 百分位排名（1~99）
     ok = [r for r in results if "error" not in r]
     ranked = sorted(ok, key=lambda r: r["minervini"]["stock_perf"] or 0)

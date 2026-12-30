@@ -137,8 +137,9 @@ def main(out):
         snap = [a for a in pool.map(one, SNAPSHOT) if a]
         for a, dip in zip(snap, pool.map(lambda a: backtest.dip_stats(a["symbol"]), snap)):
             a["dip"] = dip
+            a["outlook"] = backtest.outlook_stats(a["symbol"])
     with open(os.path.join(os.path.dirname(os.path.abspath(out)), "snapshot.json"), "w", encoding="utf-8") as f:
-        json.dump({"generated_at": result["generated_at"], "rows": snap}, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"generated_at": result["generated_at"], "indexes": backtest.index_outlooks(), "rows": snap}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"快照：{len(snap)}/{len(SNAPSHOT)} 檔")
     print(f"完成：A {result['counts']['A']}、B {result['counts']['B']}、C {result['counts']['C']}（{time.time() - t0:.0f}s）")
 

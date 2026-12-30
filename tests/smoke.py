@@ -111,6 +111,27 @@ def test_dip_alert_rules():
     check(alerts.dip_due(0.25, 0.30, False) == (False, False), "還沒跌到不通知")
 
 
+def test_outlook():
+    import backtest
+    import json
+    import pandas as pd
+    days = pd.bdate_range("2000-01-03", periods=252 * 6)
+    # 100 漲到 200，跌到 120，再漲回 300：只有一次超過 20% 的大跌，且已經回到高點
+    pts = pd.Series([100.0, 200.0, 120.0, 300.0], index=[0, 400, 600, len(days) - 1]).reindex(range(len(days))).interpolate()
+    c = pd.Series(pts.values, index=days)
+    falls = backtest.crashes(c)
+    check(len(falls) == 1 and abs(falls[0]["depth"] - 0.4) < 1e-6 and falls[0]["recovered"], f"大跌統計錯誤：{falls}")
+    check(backtest.crashes(c[:700])[0]["recovered"] is None, "還沒回到高點的大跌應標示為未回復")
+    o = backtest.outlook(c)
+    check([r["years"] for r in o["rows"]] == [1, 3], "資料不足兩段的期間不應列出")
+    check(all(r["worst"] <= r["p10"] <= r["p50"] <= r["p90"] <= r["best"] for r in o["rows"]), "百分位順序錯誤")
+    json.dumps(o)
+    # 每年固定成長：任何時候的結果都等於歷史，全部應落在範圍內
+    flat = pd.Series([1.0005 ** i for i in range(252 * 30)], index=pd.bdate_range("1990-01-01", periods=252 * 30)).round(12)
+    cal = backtest.calibration(flat)
+    check(cal["checks"] >= 60 and abs(cal["inside"] + cal["below"] + cal["above"] - 1) < 0.001, f"範圍檢驗錯誤：{cal}")
+
+
 def test_quiet_hours():
     import alerts
     check([h for h in range(24) if alerts.is_quiet(h)] == [0, 1, 2, 3, 4, 5, 6, 7, 23], "夜間靜音應為 23:00–08:00")
